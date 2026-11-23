@@ -1,0 +1,14 @@
+{
+  "format": "score",
+  "version": 1,
+  "id": "water-study",
+  "title": "Water study",
+  "base": { "composition": "coastal-water" },
+  "duration": 30,
+  "tracks": [
+    { "target": "water.waveHeight", "keys": [[0, 2, "ease"], [15, 14, "ease"], [30, 2, "linear"]] },
+    { "target": "water.waveSpeed", "keys": [[0, 4, "ease"], [15, 14, "ease"], [30, 4, "linear"]] },
+    { "target": "water.foamStrength", "keys": [[0, 0.1, "ease"], [15, 0.8, "ease"], [30, 0.1, "linear"]] }
+  ],
+  "cues": []
+}

@@ -1,0 +1,9 @@
+{
+  "format": "preset",
+  "version": 1,
+  "id": "my-grass",
+  "title": "My grass",
+  "target": { "definition": "grass", "apiVersion": 0, "customTarget": true },
+  "params": { "count": 1234 },
+  "customKey": { "retained": true }
+}

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gen-Stage M6 — Studio</title>
+  </head>
+  <body>
+    <canvas id="stage"></canvas>
+    <nav id="camera-controls" aria-label="Stage camera controls">
+      <label for="demo-scene">Scene</label>
+      <select id="demo-scene" aria-label="Demo scene">
+        <option value="m5">M5 world</option>
+        <option value="dynamic-sky">Dynamic sky</option>
+        <option value="night-sky">Night sky</option>
+        <option value="grass">Grass field</option>
+        <option value="wildflowers">Wildflower meadow</option>
+        <option value="rain">Rainy meadow</option>
+        <option value="fireflies">Firefly dusk</option>
+        <option value="fog">Foggy meadow</option>
+        <option value="water">Coastal water</option>
+        <option value="rocks">Stone circle</option>
+        <option value="rocks-desert">Desert outcrops</option>
+        <option value="birds">Bird flight</option>
+        <option value="desert">Desert dunes</option>
+        <option value="desert-sand">Desert with sand</option>
+        <option value="effects">Effect slice</option>
+        <option value="guide-trial">Guide trial</option>
+      </select>
+      <button type="button" data-camera-action="reset" title="Restore the default camera view">Reset camera</button>
+      <button type="button" data-camera-action="frame-scene" title="Fit the whole scene in view">Frame scene</button>
+      <button type="button" data-camera-action="frame-tree" title="Fit the tree in view">Frame tree</button>
+      <button type="button" id="resume-camera-rig" hidden>Resume camera rig</button>
+      <span>Drag to orbit · right-drag to pan · scroll to zoom</span>
+    </nav>
+    <nav id="studio-toolbar" aria-label="Studio controls">
+      <div class="studio-row">
+        <button id="open-project" type="button">Open Project Folder</button>
+        <label for="composition-select">Composition</label>
+        <select id="composition-select" aria-label="Project composition">
+          <option value="">Current demo</option>
+        </select>
+        <button id="save-composition" type="button">Save</button>
+        <button id="save-composition-as" type="button">Save as</button>
+      </div>
+      <p class="studio-help">A composition is a base scene and its elements/settings. Open a project folder to save; Save updates this composition, while Save as creates a copy.</p>
+      <div class="studio-row">
+        <select id="add-definition" aria-label="Element definition"></select>
+        <button id="add-element" type="button">Add element</button>
+        <label for="variation-select">Variation</label>
+        <select id="variation-select" aria-label="Composition variation">
+          <option value="">Base composition</option>
+        </select>
+        <button id="create-variation" type="button">New variation</button>
+        <button id="save-variation" type="button">Save variation</button>
+        <button id="toggle-clean" type="button" aria-pressed="false">Clean view</button>
+      </div>
+      <p class="studio-help">A variation stores overrides to this base scene. Select one to apply it; choose Base composition to return to the source.</p>
+      <div class="studio-row">
+        <select id="add-effect-definition" aria-label="Effect definition"></select>
+        <button id="add-effect" type="button">Add effect</button>
+        <button id="add-orbit-rig" type="button">Add orbit camera</button>
+      </div>
+      <p class="studio-help">Effects run in panel order. Datamosh is live-only and cannot be reproduced frame-for-frame.</p>
+      <div id="score-transport">
+        <div class="studio-row">
+          <label for="score-select">Score</label>
+          <select id="score-select" aria-label="Score"></select>
+          <button id="refresh-scores" type="button">Refresh scores</button>
+          <button id="new-score" type="button">New score</button>
+          <button id="edit-score" type="button">Edit score</button>
+          <button id="load-score" type="button">Preview score</button>
+          <button id="exit-score" type="button" hidden>Exit score</button>
+          <button id="play-score" type="button" disabled>Play</button>
+          <button id="restart-score" type="button" disabled>Restart</button>
+          <button id="export-score" type="button" disabled>Export offline take</button>
+          <button id="cancel-export" type="button" hidden>Cancel export</button>
+        </div>
+        <output id="score-editor-feedback" aria-live="polite"></output>
+        <div class="studio-row">
+          <label for="score-position">Timeline</label>
+          <input id="score-position" type="range" min="0" max="1" step="any" value="0" disabled>
+          <output id="score-time">0.00 / 0.00 s</output>
+        </div>
+        <p class="studio-help">Preview uses fixed-step playback. Scrubbing replays from a safe checkpoint or the start; live recording and editing are unavailable during preview.</p>
+      </div>
+      <div class="studio-row">
+        <label for="record-duration">Record</label>
+        <select id="record-duration" aria-label="Recording duration">
+          <option value="30">30 seconds</option>
+          <option value="60">60 seconds</option>
+          <option value="90">90 seconds</option>
+          <option value="120">120 seconds</option>
+          <option value="180">180 seconds</option>
+        </select>
+        <button id="start-recording" type="button">Start recording</button>
+        <button id="stop-recording" type="button" hidden>Stop and save take</button>
+      </div>
+      <p class="studio-help">Recording starts immediately and saves automatically after the selected duration; Stop and save ends it early.</p>
+      <output id="project-status" aria-live="polite">Demo only — open a project folder to save, create variations, or record.</output>
+    </nav>
+    <section id="score-editor" aria-label="Score editor" hidden></section>
+    <form id="controls"></form>
+    <div id="project-actions">
+      <button id="save-grass-preset" type="button" hidden>Save Grass Preset</button>
+    </div>
+    <button id="exit-clean-view" type="button" hidden title="Restore the studio controls (Escape)">Exit clean view</button>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

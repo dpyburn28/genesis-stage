@@ -1,0 +1,25 @@
+{
+  "format": "composition",
+  "version": 1,
+  "id": "stone-circle",
+  "title": "Stone circle",
+  "seed": 7,
+  "stage": { "size": [1280, 720], "fps": 60, "background": "#9fc8d6" },
+  "elements": [
+    {
+      "id": "wind",
+      "definition": "field.wind",
+      "params": { "direction": 45, "strength": 8, "gustStrength": 10 }
+    },
+    { "id": "terrain", "definition": "terrain", "preset": "gentle-dunes" },
+    { "id": "sun", "definition": "sun", "preset": "golden-hour" },
+    { "id": "sky", "definition": "sky-temperate" },
+    {
+      "id": "grass",
+      "definition": "grass",
+      "preset": "meadow",
+      "layers": [{ "id": "grass-sway", "definition": "layer.wind-sway", "preset": "gentle" }]
+    },
+    { "id": "rocks", "definition": "rock-formations", "preset": "rocks-stone-circle" }
+  ]
+}

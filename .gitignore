@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+
+# Vendored sources staged for porting (keep out of history)
+To-Port/
+
+# Build output
+dist/
+desktop-dist/
+*.tsbuildinfo
+
+# Environment / local config
+.env
+.env.*
+
+# Logs and OS cruft
+*.log
+.DS_Store

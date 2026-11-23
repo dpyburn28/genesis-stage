@@ -1,0 +1,12 @@
+{
+  "format": "score",
+  "version": 1,
+  "id": "bird-flight-study",
+  "title": "Bird flight",
+  "base": { "composition": "bird-flight" },
+  "duration": 30,
+  "tracks": [
+    { "target": "birds.spread", "keys": [[0, 90, "ease"], [15, 250, "ease"], [30, 90, "linear"]] }
+  ],
+  "cues": []
+}

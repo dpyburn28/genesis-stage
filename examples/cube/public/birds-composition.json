@@ -1,0 +1,19 @@
+{
+  "format": "composition",
+  "version": 1,
+  "id": "bird-flight",
+  "title": "Bird flight",
+  "seed": 7,
+  "stage": { "size": [1280, 720], "fps": 60, "background": "#9cc4d4" },
+  "elements": [
+    { "id": "wind", "definition": "field.wind", "params": { "strength": 8, "gustStrength": 10 } },
+    { "id": "terrain", "definition": "terrain", "preset": "gentle-dunes" },
+    { "id": "sky", "definition": "sky-temperate" },
+    {
+      "id": "grass", "definition": "grass", "preset": "meadow",
+      "layers": [{ "id": "grass-sway", "definition": "layer.wind-sway", "preset": "gentle" }]
+    },
+    { "id": "flowers", "definition": "wildflowers", "preset": "wildflower-meadow" },
+    { "id": "birds", "definition": "flocking-birds", "preset": "birds-circling" }
+  ]
+}

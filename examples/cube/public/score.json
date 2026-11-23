@@ -1,0 +1,11 @@
+{
+  "format": "score",
+  "version": 1,
+  "id": "wind-study",
+  "base": { "composition": "m5-demo" },
+  "duration": 30,
+  "tracks": [
+    { "target": "wind.strength", "keys": [[0, 8, "ease"], [15, 20, "ease"], [30, 8, "linear"]] }
+  ],
+  "cues": []
+}

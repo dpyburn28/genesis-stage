@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flocking birds demo</title>
+    <style>
+      body { margin: 0; background: #9cc4d4; color: white; font: 16px sans-serif; }
+      canvas { display: block; width: 100vw; height: 100vh; }
+      aside { position: fixed; top: 1rem; left: 1rem; padding: 0.75rem; background: #111827dd; }
+    </style>
+  </head>
+  <body>
+    <canvas id="stage"></canvas>
+    <aside><label>Flock spread <input id="spread" type="range" min="0" max="600" step="5" value="130"></label>
+      <p>Drag to orbit; scroll to zoom.</p></aside>
+    <script type="module" src="/src/birds-demo.ts"></script>
+  </body>
+</html>

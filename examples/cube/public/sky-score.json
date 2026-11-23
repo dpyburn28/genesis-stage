@@ -1,0 +1,16 @@
+{
+  "format": "score",
+  "version": 1,
+  "id": "sky-study",
+  "base": { "composition": "dynamic-sky" },
+  "duration": 60,
+  "tracks": [
+    { "target": "sky.sunElevation", "keys": [[0, 32, "ease"], [20, 2, "ease"], [40, -22, "ease"], [60, 42, "linear"]] },
+    { "target": "sky.nightBlend", "keys": [[0, 0, "ease"], [24, 0.35, "ease"], [40, 1, "ease"], [60, 0, "linear"]] },
+    { "target": "sky.cloud1Strength", "keys": [[0, 0.3, "ease"], [30, 0.7, "ease"], [60, 0.25, "linear"]] },
+    { "target": "sky.cloud2Strength", "keys": [[0, 0.12, "ease"], [30, 0.5, "ease"], [60, 0.1, "linear"]] },
+    { "target": "sky.hazeStrength", "keys": [[0, 0.5, "ease"], [18, 1.5, "ease"], [42, 0.15, "ease"], [60, 0.5, "linear"]] },
+    { "target": "sky.windInfluence", "keys": [[0, 0.15, "ease"], [30, 1, "ease"], [60, 0.25, "linear"]] }
+  ],
+  "cues": []
+}

@@ -1,0 +1,71 @@
+{
+  "format": "composition",
+  "version": 1,
+  "id": "m5-demo",
+  "title": "M5 grass and tree world",
+  "seed": 7,
+  "stage": {
+    "size": [1280, 720],
+    "fps": 60,
+    "background": "#111827"
+  },
+  "elements": [
+    {
+      "id": "wind",
+      "definition": "field.wind",
+      "params": { "direction": 45, "speed": 1.8, "strength": 12, "gustStrength": 18 }
+    },
+    {
+      "id": "terrain",
+      "definition": "terrain",
+      "preset": "rolling-dunes"
+    },
+    {
+      "id": "sun",
+      "definition": "sun",
+      "preset": "golden-hour"
+    },
+    {
+      "id": "sky",
+      "definition": "sky-temperate"
+    },
+    {
+      "id": "scatter",
+      "definition": "scatter",
+      "preset": "dense"
+    },
+    {
+      "id": "grass",
+      "definition": "grass",
+      "preset": "meadow",
+      "layers": [
+        {
+          "id": "grass-sway",
+          "definition": "layer.wind-sway",
+          "preset": "breezy"
+        }
+      ]
+    },
+    {
+      "id": "tree",
+      "definition": "tree",
+      "preset": "oak",
+      "params": {
+        "age": 180,
+        "branch": 0.7,
+        "apical": 0.18,
+        "sympodial": 0.65,
+        "photo": 0.12,
+        "droop": 0.18,
+        "shade": 0.55,
+        "shed": 0.4,
+        "plagiotropism": 0.55,
+        "tortuosity": 0.45,
+        "reiteration": 0.55,
+        "rootCount": 8,
+        "rootSpread": 34,
+        "leafDensity": 0.75
+      }
+    }
+  ]
+}

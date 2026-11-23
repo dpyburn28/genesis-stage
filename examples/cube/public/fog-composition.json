@@ -1,0 +1,30 @@
+{
+  "format": "composition",
+  "version": 1,
+  "id": "foggy-meadow",
+  "title": "Foggy meadow",
+  "seed": 7,
+  "stage": { "size": [1280, 720], "fps": 60, "background": "#18232e" },
+  "elements": [
+    {
+      "id": "wind",
+      "definition": "field.wind",
+      "params": { "direction": 35, "speed": 1.2, "strength": 10, "gustStrength": 12 }
+    },
+    { "id": "terrain", "definition": "terrain", "preset": "gentle-dunes" },
+    { "id": "sun", "definition": "sun", "preset": "overcast-light" },
+    { "id": "sky", "definition": "sky-temperate", "preset": "overcast" },
+    {
+      "id": "grass",
+      "definition": "grass",
+      "preset": "meadow",
+      "layers": [{ "id": "grass-sway", "definition": "layer.wind-sway", "preset": "breezy" }]
+    },
+    {
+      "id": "fog",
+      "definition": "fog-banks",
+      "preset": "fog-ground-mist",
+      "params": { "bankSize": 240, "bankHeight": 100, "altitude": 60, "density": 0.42 }
+    }
+  ]
+}

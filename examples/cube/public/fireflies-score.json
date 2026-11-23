@@ -1,0 +1,12 @@
+{
+  "format": "score",
+  "version": 1,
+  "id": "firefly-study",
+  "title": "Firefly study",
+  "base": { "composition": "firefly-dusk" },
+  "duration": 30,
+  "tracks": [
+    { "target": "fireflies.brightness", "keys": [[0, 0.2, "ease"], [15, 1, "ease"], [30, 0.2, "linear"]] }
+  ],
+  "cues": []
+}

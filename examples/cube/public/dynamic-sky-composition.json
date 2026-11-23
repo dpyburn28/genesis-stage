@@ -1,0 +1,19 @@
+{
+  "format": "composition",
+  "version": 1,
+  "id": "dynamic-sky",
+  "title": "Dynamic sky",
+  "seed": 1701,
+  "stage": { "size": [1280, 720], "fps": 60, "background": "#07111f" },
+  "elements": [
+    { "id": "wind", "definition": "field.wind", "params": { "direction": 28, "strength": 9, "gustStrength": 4 } },
+    { "id": "terrain", "definition": "terrain", "preset": "rolling-dunes", "params": { "color": "#667451" } },
+    { "id": "sun", "definition": "sun", "preset": "golden-hour" },
+    {
+      "id": "sky",
+      "definition": "sky-atmosphere",
+      "preset": "dramatic-sunset",
+      "params": { "sunSource": "field", "nightMode": "manual", "nightBlend": 0.15 }
+    }
+  ]
+}

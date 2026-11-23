@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fireflies demo</title>
+    <style>
+      body { margin: 0; background: #080f1c; color: white; font: 16px sans-serif; }
+      canvas { display: block; width: 100vw; height: 100vh; }
+      aside { position: fixed; top: 1rem; left: 1rem; padding: 0.75rem; background: #111827dd; }
+    </style>
+  </head>
+  <body>
+    <canvas id="stage"></canvas>
+    <aside><label>Synchronization <input id="synchronization" type="range" min="0" max="1" step="0.01" value="0"></label>
+      <p>Drag to orbit; scroll to zoom.</p></aside>
+    <script type="module" src="/src/fireflies-demo.ts"></script>
+  </body>
+</html>

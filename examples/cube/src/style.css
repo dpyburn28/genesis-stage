@@ -1,0 +1,300 @@
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #111827;
+  color: white;
+  font-family: system-ui, sans-serif;
+}
+
+#stage {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+}
+
+#camera-controls,
+#studio-toolbar {
+  position: fixed;
+  left: 16px;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: min(760px, calc(100vw - 32px));
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 70%);
+}
+
+#camera-controls {
+  flex-direction: row;
+  flex-wrap: wrap;
+  max-width: min(620px, calc(100vw - 32px));
+  gap: 8px;
+}
+
+#studio-toolbar {
+  top: 104px;
+  align-items: stretch;
+  max-width: min(760px, calc(100vw - 360px));
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.studio-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+#camera-controls button,
+#studio-toolbar button {
+  padding: 6px 9px;
+  border: 1px solid #475569;
+  border-radius: 5px;
+  background: #1e293b;
+  color: white;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+#camera-controls select,
+#studio-toolbar select {
+  padding: 6px 9px;
+  border: 1px solid #475569;
+  border-radius: 5px;
+  background: #1e293b;
+  color: white;
+  font: inherit;
+  font-size: 12px;
+}
+
+#camera-controls button:hover,
+#studio-toolbar button:hover {
+  background: #334155;
+}
+
+#camera-controls span {
+  color: #cbd5e1;
+  font-size: 11px;
+}
+
+#studio-toolbar label {
+  color: #e2e8f0;
+  font-size: 12px;
+}
+
+#studio-toolbar button[aria-pressed="true"] {
+  border-color: #60a5fa;
+}
+
+.studio-help {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+#score-transport {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+#score-position {
+  flex: 1;
+  min-width: 100px;
+}
+
+#score-time {
+  min-width: 85px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+#score-editor-feedback {
+  color: #fca5a5;
+  font-size: 12px;
+}
+
+.studio-dialog {
+  color: #e5e7eb;
+  background: #111827;
+  border: 1px solid #6b7280;
+  border-radius: 6px;
+  padding: 18px;
+}
+
+.studio-dialog::backdrop {
+  background: rgb(0 0 0 / 65%);
+}
+
+.studio-dialog label {
+  display: grid;
+  gap: 8px;
+}
+
+.studio-dialog form > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+#score-editor {
+  position: fixed;
+  z-index: 3;
+  top: 5vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(900px, calc(100vw - 32px));
+  max-height: 90vh;
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid #475569;
+  border-radius: 8px;
+  background: #0f172a;
+  box-shadow: 0 8px 40px rgb(0 0 0 / 65%);
+  font-size: 13px;
+}
+
+#score-editor[hidden] { display: none; }
+#score-editor h2, #score-editor h3 { margin: 6px 0; }
+#score-editor p { color: #cbd5e1; }
+#score-editor fieldset { margin: 8px 0; border: 1px solid #475569; }
+#score-editor .score-editor-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 5px 0; }
+#score-editor label { display: inline-flex; flex-direction: column; gap: 3px; }
+#score-editor input, #score-editor select, #score-editor button {
+  box-sizing: border-box;
+  padding: 5px;
+  border: 1px solid #475569;
+  border-radius: 4px;
+  background: #1e293b;
+  color: white;
+  font: inherit;
+}
+#score-editor input[type="number"] { width: 90px; }
+#score-editor button { cursor: pointer; }
+#score-editor button:disabled { opacity: 0.5; cursor: default; }
+#score-editor-error { display: block; color: #fca5a5; }
+
+#project-status {
+  min-height: 1em;
+  color: #e2e8f0;
+  font-size: 11px;
+}
+
+#controls {
+  position: fixed;
+  right: 16px;
+  top: 16px;
+  width: 260px;
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 70%);
+}
+
+#controls label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+#controls input[type="range"] {
+  width: 140px;
+}
+
+#controls h3 {
+  margin: 8px 0 2px;
+  font-size: 14px;
+}
+
+#controls .control-panel {
+  padding: 8px;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  background: rgb(15 23 42 / 65%);
+}
+
+#controls .control-panel-layer {
+  margin-left: 12px;
+}
+
+#controls .element-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+#controls .element-actions button {
+  padding: 3px 7px;
+  border: 1px solid #475569;
+  border-radius: 4px;
+  background: #1e293b;
+  color: white;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+#controls .element-actions button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+#controls .variation-enabled {
+  margin-right: auto;
+}
+
+#controls fieldset {
+  border: 1px solid #334155;
+}
+
+#project-actions {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  display: flex;
+  gap: 8px;
+}
+
+#project-actions button {
+  padding: 6px 9px;
+}
+
+#exit-clean-view {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 2;
+  padding: 8px 12px;
+  border: 1px solid #64748b;
+  border-radius: 6px;
+  background: rgb(15 23 42 / 92%);
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+
+body.clean-stage #camera-controls,
+body.clean-stage #studio-toolbar,
+body.clean-stage #controls,
+body.clean-stage #project-actions {
+  display: none;
+}

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fog banks demo</title>
+    <style>
+      body { margin: 0; background: #18232e; color: white; font: 16px sans-serif; }
+      canvas { display: block; width: 100vw; height: 100vh; }
+      aside { position: fixed; top: 1rem; left: 1rem; padding: 0.75rem; background: #111827dd; }
+    </style>
+  </head>
+  <body>
+    <canvas id="stage"></canvas>
+    <aside>
+      <label>Fog density <input id="density" type="range" min="0" max="1" step="0.01" value="0.62"></label>
+      <p>Drag to orbit; scroll to zoom. This host uses the no-field fallback.</p>
+    </aside>
+    <script type="module" src="/src/fog-demo.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rock formations demo</title>
+    <style>
+      body { margin: 0; background: #1b2732; color: white; font: 16px sans-serif; }
+      canvas { display: block; width: 100vw; height: 100vh; }
+      aside { position: fixed; top: 1rem; left: 1rem; padding: 0.75rem; background: #111827dd; }
+      label { display: block; margin-bottom: 0.5rem; }
+    </style>
+  </head>
+  <body>
+    <canvas id="stage"></canvas>
+    <aside>
+      <label>Preset
+        <select id="preset">
+          <option value="rocks-scattered">Scattered boulders</option>
+          <option value="rocks-stone-circle" selected>Stone circle</option>
+          <option value="rocks-desert-outcrop">Desert outcrop</option>
+        </select>
+      </label>
+      <p>Drag to orbit; scroll to zoom. This host uses the flat-height fallback.</p>
+    </aside>
+    <script type="module" src="/src/rocks-demo.ts"></script>
+  </body>
+</html>

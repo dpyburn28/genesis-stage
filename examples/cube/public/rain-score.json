@@ -1,0 +1,12 @@
+{
+  "format": "score",
+  "version": 1,
+  "id": "rain-study",
+  "title": "Rain study",
+  "base": { "composition": "rainy-meadow" },
+  "duration": 30,
+  "tracks": [
+    { "target": "rain.density", "keys": [[0, 0.1, "ease"], [15, 0.9, "ease"], [30, 0.1, "linear"]] }
+  ],
+  "cues": []
+}

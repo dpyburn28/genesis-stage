@@ -1,0 +1,32 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./packages/contract" },
+    { "path": "./packages/runtime" },
+    { "path": "./packages/field-wind" },
+    { "path": "./packages/bundle-terrain" },
+    { "path": "./packages/bundle-sun" },
+    { "path": "./packages/generator-sky" },
+    { "path": "./packages/generator-sky-atmosphere" },
+    { "path": "./packages/generator-scatter" },
+    { "path": "./packages/generator-grass" },
+    { "path": "./packages/generator-wildflowers" },
+    { "path": "./packages/generator-rain" },
+    { "path": "./packages/generator-fireflies" },
+    { "path": "./packages/generator-fog-banks" },
+    { "path": "./packages/generator-water-ocean" },
+    { "path": "./packages/generator-rock-formations" },
+    { "path": "./packages/generator-flocking-birds" },
+    { "path": "./packages/generator-tree" },
+    { "path": "./packages/panel" },
+    { "path": "./packages/project-store" },
+    { "path": "./packages/generator-cube" },
+    { "path": "./packages/generator-pebbles" },
+    { "path": "./packages/generator-orbit-dots" },
+    { "path": "./packages/generator-sprout-patch" },
+    { "path": "./packages/effect-dither" },
+    { "path": "./packages/effect-datamosh" },
+    { "path": "./packages/rig-orbit" },
+    { "path": "./packages/simulation-sand" }
+  ]
+}

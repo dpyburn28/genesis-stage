@@ -1,0 +1,11 @@
+{
+  "format": "take",
+  "version": 1,
+  "id": "take-old",
+  "performance": { "composition": "base" },
+  "seed": 7,
+  "mode": "live",
+  "output": { "file": "takes/take-old.webm", "size": [1920, 1080], "fps": 60, "mimeType": "video/webm;codecs=vp9,opus" },
+  "environment": { "packages": {}, "three": "0.180.0" },
+  "future": { "preserved": true }
+}

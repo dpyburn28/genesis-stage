@@ -1,0 +1,19 @@
+{
+  "format": "composition",
+  "version": 1,
+  "id": "firefly-dusk",
+  "title": "Firefly dusk",
+  "seed": 7,
+  "stage": { "size": [1280, 720], "fps": 60, "background": "#0b1325" },
+  "elements": [
+    { "id": "wind", "definition": "field.wind", "params": { "strength": 6, "gustStrength": 8 } },
+    { "id": "terrain", "definition": "terrain", "preset": "gentle-dunes", "params": { "color": "#2a362d" } },
+    { "id": "sky", "definition": "sky-temperate", "params": { "topColor": "#0a1026", "bottomColor": "#303751", "cloudDensity": 1, "cloudBrightness": 0.5 } },
+    {
+      "id": "grass", "definition": "grass", "preset": "meadow", "params": { "color": "#173d24" },
+      "layers": [{ "id": "grass-sway", "definition": "layer.wind-sway", "preset": "gentle" }]
+    },
+    { "id": "flowers", "definition": "wildflowers", "preset": "wildflower-meadow", "params": { "color": "#707563", "accentColor": "#79566e", "stemColor": "#24462f" } },
+    { "id": "fireflies", "definition": "fireflies", "preset": "fireflies-scattered" }
+  ]
+}

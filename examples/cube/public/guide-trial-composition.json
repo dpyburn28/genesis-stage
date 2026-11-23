@@ -1,0 +1,12 @@
+{
+  "format": "composition",
+  "version": 1,
+  "id": "guide-trial",
+  "title": "Guide trial generators",
+  "seed": 7,
+  "stage": { "size": [1920, 1080], "fps": 60, "background": "#111827" },
+  "elements": [
+    { "id": "orbit-dots", "definition": "generator-orbit-dots" },
+    { "id": "sprout-patch", "definition": "generator-sprout-patch" }
+  ]
+}

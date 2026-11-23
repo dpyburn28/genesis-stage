@@ -1,0 +1,12 @@
+{
+  "format": "score",
+  "version": 1,
+  "id": "sand-study",
+  "title": "Sand study",
+  "base": { "composition": "desert-sand" },
+  "duration": 30,
+  "tracks": [
+    { "target": "wind.strength", "keys": [[0, 12, "ease"], [15, 20, "ease"], [30, 12, "linear"]] }
+  ],
+  "cues": []
+}

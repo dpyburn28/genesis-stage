@@ -1,0 +1,14 @@
+{
+  "format": "score",
+  "version": 1,
+  "id": "fog-drift-study",
+  "title": "Fog drift study",
+  "base": { "composition": "foggy-meadow" },
+  "duration": 30,
+  "tracks": [
+    { "target": "fog.density", "keys": [[0, 0.18, "ease"], [15, 0.65, "ease"], [30, 0.18, "linear"]] },
+    { "target": "fog.driftSpeed", "keys": [[0, 2, "linear"], [30, 14, "ease"]] },
+    { "target": "fog.windInfluence", "keys": [[0, 0.8, "ease"], [18, 0.25, "ease"], [30, 0.8, "linear"]] }
+  ],
+  "cues": []
+}

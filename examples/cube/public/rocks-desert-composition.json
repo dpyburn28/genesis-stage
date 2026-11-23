@@ -1,0 +1,19 @@
+{
+  "format": "composition",
+  "version": 1,
+  "id": "desert-outcrops",
+  "title": "Desert outcrops",
+  "seed": 13,
+  "stage": { "size": [1280, 720], "fps": 60, "background": "#c89b68" },
+  "elements": [
+    {
+      "id": "wind",
+      "definition": "field.wind",
+      "params": { "direction": 50, "speed": 1.8, "strength": 12, "gustStrength": 18 }
+    },
+    { "id": "terrain", "definition": "terrain", "preset": "rolling-dunes" },
+    { "id": "sun", "definition": "sun", "preset": "golden-hour" },
+    { "id": "sky", "definition": "sky-desert" },
+    { "id": "rocks", "definition": "rock-formations", "preset": "rocks-desert-outcrop" }
+  ]
+}

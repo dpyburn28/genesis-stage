@@ -1,0 +1,15 @@
+{
+  "format": "composition",
+  "version": 1,
+  "id": "coastal-water",
+  "title": "Coastal water",
+  "seed": 17,
+  "stage": { "size": [1280, 720], "fps": 60, "background": "#9cc8d8" },
+  "elements": [
+    { "id": "wind", "definition": "field.wind", "params": { "direction": 35, "strength": 8, "gustStrength": 4 } },
+    { "id": "terrain", "definition": "terrain", "preset": "gentle-dunes", "params": { "color": "#c7b98d", "duneHeight": 70 } },
+    { "id": "sun", "definition": "sun", "preset": "high-noon" },
+    { "id": "sky", "definition": "sky-temperate" },
+    { "id": "water", "definition": "water-ocean", "preset": "water-coastal", "params": { "waterLevel": 7 } }
+  ]
+}
