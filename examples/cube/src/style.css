@@ -242,7 +242,7 @@ body {
   position: fixed;
   right: 16px;
   top: 16px;
-  width: 260px;
+  width: 280px;
   max-height: calc(100vh - 32px);
   overflow: auto;
   display: flex;
@@ -262,7 +262,7 @@ body {
 }
 
 #controls input[type="range"] {
-  width: 140px;
+  width: 100px;
 }
 
 #controls h3 {
@@ -509,6 +509,68 @@ body {
 .binding-add-row select {
   flex: 1;
   min-width: 0;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.panel-header h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 4px 0 !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-collapse-btn,
+.panel-visibility-btn {
+  padding: 2px 6px;
+  border: 1px solid #475569;
+  border-radius: 4px;
+  background: #1e293b;
+  color: white;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.panel-visibility-btn[aria-pressed="true"] {
+  border-color: #f59e0b;
+  color: #fde68a;
+}
+
+.panel-body[hidden] {
+  display: none;
+}
+
+.panel-range-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.panel-range-value {
+  min-width: 44px;
+  text-align: right;
+  font-size: 11px;
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}
+
+#panel-filter {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid #475569;
+  border-radius: 5px;
+  background: #0f172a;
+  color: white;
+  font: inherit;
+  font-size: 12px;
 }
 
 #project-actions {

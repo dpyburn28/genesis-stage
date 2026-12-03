@@ -55,6 +55,8 @@
         </select>
         <button id="save-composition" type="button">Save</button>
         <button id="save-composition-as" type="button">Save as</button>
+        <button id="undo-edit" type="button" disabled title="Undo (Ctrl/Cmd+Z)">Undo</button>
+        <button id="redo-edit" type="button" disabled title="Redo (Ctrl/Cmd+Shift+Z)">Redo</button>
       </div>
       <p class="studio-help">A composition is a base scene and its elements/settings. Open a project folder to save; Save updates this composition, while Save as creates a copy.</p>
       <div class="studio-row">
@@ -119,6 +121,7 @@
       <section id="camera-panel" class="control-panel" aria-label="Camera controls"></section>
       <section id="stage-panel" class="control-panel" aria-label="Stage settings"></section>
       <section id="bindings-panel" class="control-panel" aria-label="Modulator bindings"></section>
+      <input id="panel-filter" type="search" placeholder="Filter panels..." aria-label="Filter control panels">
       <div id="scene-controls"></div>
     </form>
     <div id="project-actions"></div>

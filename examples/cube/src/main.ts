@@ -68,6 +68,7 @@ const controls = requireElement(document.querySelector<HTMLFormElement>("#contro
 const cameraPanel = requireElement(document.querySelector<HTMLElement>("#camera-panel"), "#camera-panel");
 const stagePanel = requireElement(document.querySelector<HTMLElement>("#stage-panel"), "#stage-panel");
 const bindingsPanel = requireElement(document.querySelector<HTMLElement>("#bindings-panel"), "#bindings-panel");
+const panelFilterInput = requireElement(document.querySelector<HTMLInputElement>("#panel-filter"), "#panel-filter");
 const sceneControls = requireElement(document.querySelector<HTMLElement>("#scene-controls"), "#scene-controls");
 const stageSafeFrame = requireElement(document.querySelector<HTMLElement>("#stage-safe-frame"), "#stage-safe-frame");
 const safeFrameBox = requireElement(stageSafeFrame.querySelector<HTMLElement>(".safe-frame-box"), ".safe-frame-box");
@@ -117,6 +118,8 @@ const toggleSafeFrameButton = requireElement(document.querySelector<HTMLButtonEl
 const toggleFitAspectButton = requireElement(document.querySelector<HTMLButtonElement>("#toggle-fit-aspect"), "#toggle-fit-aspect");
 const saveCompositionButton = requireElement(document.querySelector<HTMLButtonElement>("#save-composition"), "#save-composition");
 const saveCompositionAsButton = requireElement(document.querySelector<HTMLButtonElement>("#save-composition-as"), "#save-composition-as");
+const undoEditButton = requireElement(document.querySelector<HTMLButtonElement>("#undo-edit"), "#undo-edit");
+const redoEditButton = requireElement(document.querySelector<HTMLButtonElement>("#redo-edit"), "#redo-edit");
 const addElementButton = requireElement(document.querySelector<HTMLButtonElement>("#add-element"), "#add-element");
 const addEffectButton = requireElement(document.querySelector<HTMLButtonElement>("#add-effect"), "#add-effect");
 const addRigDefinitionSelect = requireElement(document.querySelector<HTMLSelectElement>("#add-rig-definition"), "#add-rig-definition");
@@ -245,6 +248,86 @@ let offlineFinalizing = false;
 const scoreDisabledControls = new Map<HTMLButtonElement | HTMLSelectElement, boolean>();
 const elementScaleLocks = new Map<string, boolean>();
 const elementTransformSyncs = new Map<string, (value: ElementTransform) => void>();
+const panelCollapsed = new Map<string, boolean>();
+const elementVisibility = new Map<string, boolean>();
+const history: Array<{ composition: CompositionFile; label: string; coalesceKey?: string; at: number }> = [];
+let historyIndex = -1;
+let applyingHistory = false;
+function updateHistoryButtons(): void {
+  const locked = Boolean(activeVariation || scorePlayer || scoreBusy || scoreEditor || recorder || recordingStarting || offlineAbort);
+  undoEditButton.disabled = locked || historyIndex <= 0;
+  redoEditButton.disabled = locked || historyIndex < 0 || historyIndex >= history.length - 1;
+}
+
+function resetHistory(label = "Initial"): void {
+  if (!baseComposition) return;
+  history.length = 0;
+  history.push({ composition: structuredClone(baseComposition), label, at: performance.now() });
+  historyIndex = 0;
+  updateHistoryButtons();
+}
+
+function commitHistory(label: string, coalesceKey?: string): void {
+  if (applyingHistory || !baseComposition || activeVariation || scorePlayer || scoreBusy) return;
+  const now = performance.now();
+  history.length = historyIndex + 1;
+  const last = history[historyIndex];
+  if (coalesceKey && last?.coalesceKey === coalesceKey && now - last.at < 600) {
+    history[historyIndex] = { composition: structuredClone(baseComposition), label, coalesceKey, at: now };
+  } else {
+    history.push({ composition: structuredClone(baseComposition), label, coalesceKey, at: now });
+    if (history.length > 50) history.shift();
+    historyIndex = history.length - 1;
+  }
+  updateHistoryButtons();
+}
+
+function undoEdit(): void {
+  if (activeVariation || scorePlayer || scoreBusy || scoreEditor || historyIndex <= 0) return;
+  const currentLabel = history[historyIndex]?.label ?? "edit";
+  historyIndex -= 1;
+  applyingHistory = true;
+  try {
+    if (applyBaseComposition(history[historyIndex].composition, compositionPath, false)) {
+      if (projectOpen) scheduleCompositionSave();
+      status(`Undid ${currentLabel}`);
+    }
+  } finally {
+    applyingHistory = false;
+    updateHistoryButtons();
+  }
+}
+
+function redoEdit(): void {
+  if (activeVariation || scorePlayer || scoreBusy || scoreEditor || historyIndex < 0 || historyIndex >= history.length - 1) return;
+  historyIndex += 1;
+  const nextEntry = history[historyIndex];
+  applyingHistory = true;
+  try {
+    if (applyBaseComposition(nextEntry.composition, compositionPath, false)) {
+      if (projectOpen) scheduleCompositionSave();
+      status(`Redid ${nextEntry.label}`);
+    }
+  } finally {
+    applyingHistory = false;
+    updateHistoryButtons();
+  }
+}
+
+function applyPanelFilter(): void {
+  const query = panelFilterInput.value.trim().toLowerCase();
+  for (const panel of sceneControls.querySelectorAll<HTMLElement>(".control-panel")) {
+    if (panel.classList.contains("control-panel-layer")) continue;
+    if (!query) {
+      panel.hidden = false;
+      continue;
+    }
+    const id = panel.dataset.elementId ?? panel.dataset.effectId ?? panel.dataset.rigId ?? "";
+    const heading = panel.querySelector("h3")?.textContent ?? "";
+    panel.hidden = !id.toLowerCase().includes(query) && !heading.toLowerCase().includes(query);
+  }
+}
+
 let selectedElementId: string | undefined;
 let gizmoMode: "translate" | "rotate" | "scale" = "translate";
 let gizmoSpace: "world" | "local" = "world";
@@ -765,6 +848,7 @@ function persistCameraToComposition(): void {
     delete baseComposition.camera;
     delete composition.camera;
   }
+  commitHistory("camera change", "camera");
   scheduleCompositionSave();
 }
 
@@ -782,7 +866,8 @@ const stagePanelController = renderStageControls(stagePanel, {
     const seed = Math.max(1, array[0] % 100000);
     const draft = structuredClone(baseComposition);
     draft.seed = seed;
-    if (applyBaseComposition(draft, compositionPath)) {
+    if (applyBaseComposition(draft, compositionPath, false)) {
+      commitHistory("randomize seed");
       if (projectOpen) scheduleCompositionSave();
       else status(`Updated composition seed to ${seed}`);
     }
@@ -793,6 +878,7 @@ const stagePanelController = renderStageControls(stagePanel, {
       baseComposition.stage.background = changed.background;
       composition.stage.background = changed.background;
       stage.scene.background = new Color(changed.background);
+      commitHistory("stage background", "stage-bg");
       scheduleCompositionSave();
     }
     if (changed.size !== undefined) {
@@ -800,17 +886,20 @@ const stagePanelController = renderStageControls(stagePanel, {
       composition.stage.size = [...changed.size];
       stage.setSize(changed.size[0], changed.size[1]);
       updateSafeFrameOverlay();
+      commitHistory("stage resolution", "stage-size");
       scheduleCompositionSave();
     }
     if (changed.fps !== undefined) {
       baseComposition.stage.fps = changed.fps;
       composition.stage.fps = changed.fps;
+      commitHistory("stage FPS", "stage-fps");
       scheduleCompositionSave();
     }
     if (changed.seed !== undefined) {
       const draft = structuredClone(baseComposition);
       draft.seed = changed.seed;
-      if (applyBaseComposition(draft, compositionPath)) {
+      if (applyBaseComposition(draft, compositionPath, false)) {
+        commitHistory("composition seed", "stage-seed");
         if (projectOpen) scheduleCompositionSave();
       }
     }
@@ -1000,7 +1089,10 @@ function selectElement(id: string | undefined, scrollIntoView = false): void {
 
 transformControls.addEventListener("dragging-changed", (event) => {
   cameraControls.enabled = !event.value;
-  if (!event.value) scheduleCompositionSave();
+  if (!event.value) {
+    commitHistory("transform gizmo");
+    scheduleCompositionSave();
+  }
 });
 
 transformControls.addEventListener("objectChange", () => {
@@ -1191,7 +1283,8 @@ function editBaseComposition(edit: (draft: CompositionFile) => void): void {
   }
   const draft = structuredClone(baseComposition);
   edit(draft);
-  if (!applyBaseComposition(draft)) return;
+  if (!applyBaseComposition(draft, compositionPath, false)) return;
+  commitHistory("edit composition");
   if (projectOpen) scheduleCompositionSave();
   else status(`Edited demo composition; open a project folder to save these changes.${runtime.deterministic ? "" : " Contains live-only, non-deterministic effects."}`);
 }
@@ -1228,12 +1321,26 @@ function rebuildPanel(): void {
     const scaleLocked = elementScaleLocks.get(element.id)
       ?? (resolvedTransform.scale[0] === resolvedTransform.scale[1]
         && resolvedTransform.scale[1] === resolvedTransform.scale[2]);
+    const isRenderable = hasRenderableRoot(definition);
+    const isVisible = elementVisibility.get(element.id) ?? true;
+    const container = isRenderable ? runtime.getElementContainer(element.id) : undefined;
+    if (container) container.visible = isVisible;
+
     renderPanel(elementPanel, {
       id: element.id,
       title: `${element.id} · ${definition.title}`,
       schema: definition.schema as Schema,
       params,
-      generic: hasRenderableRoot(definition) ? {
+      collapsed: panelCollapsed.get(element.id) ?? false,
+      onToggleCollapse: (collapsed) => { panelCollapsed.set(element.id, collapsed); },
+      visible: isRenderable ? isVisible : undefined,
+      onToggleVisible: isRenderable ? (visible) => {
+        elementVisibility.set(element.id, visible);
+        const target = runtime.getElementContainer(element.id);
+        if (target) target.visible = visible;
+      } : undefined,
+      onSelect: isRenderable ? () => selectElement(element.id) : undefined,
+      generic: isRenderable ? {
         transform: {
           value: resolvedTransform,
           disabled: Boolean(activeVariation),
@@ -1262,6 +1369,7 @@ function rebuildPanel(): void {
               if (compact) baseTarget.transform = structuredClone(compact);
               else delete baseTarget.transform;
             }
+            commitHistory(`transform ${element.id}`, `transform:${element.id}`);
             scheduleCompositionSave();
           },
         },
@@ -1284,6 +1392,7 @@ function rebuildPanel(): void {
         } else {
           const baseTarget = baseComposition.elements.find((candidate) => candidate.id === element.id);
           if (baseTarget) baseTarget.params = { ...baseTarget.params, ...changed };
+          commitHistory(`edit ${element.id}`, `param:${element.id}`);
           scheduleCompositionSave();
         }
       },
@@ -1304,6 +1413,7 @@ function rebuildPanel(): void {
             baseTarget.params = { ...baseTarget.params, ...preset.params };
           }
           runtime.setElementParams(element.id, preset.params);
+          commitHistory(`preset ${element.id}`);
           scheduleCompositionSave();
           rebuildPanel();
         }
@@ -1449,6 +1559,8 @@ function rebuildPanel(): void {
       title: `${effect.id} · ${definition.title}`,
       schema: definition.schema as Schema,
       params: effectParams,
+      collapsed: panelCollapsed.get(effect.id) ?? false,
+      onToggleCollapse: (collapsed) => { panelCollapsed.set(effect.id, collapsed); },
       presets: [
         ...(definition.presets ?? []).filter((preset) =>
           !projectPresets.some((saved) => saved.target.definition === definition.id && saved.id === preset.id)),
@@ -1513,6 +1625,8 @@ function rebuildPanel(): void {
       title: `${rig.id} · ${definition.title}`,
       schema: definition.schema as Schema,
       params: rigParams,
+      collapsed: panelCollapsed.get(rig.id) ?? false,
+      onToggleCollapse: (collapsed) => { panelCollapsed.set(rig.id, collapsed); },
       presets: [
         ...(definition.presets ?? []).filter((preset) =>
           !projectPresets.some((saved) => saved.target.definition === definition.id && saved.id === preset.id)),
@@ -1586,6 +1700,7 @@ function rebuildPanel(): void {
   refreshCameraElements();
   syncCameraPanel();
   refreshSelectionHelpers();
+  applyPanelFilter();
 }
 
 function loadEffectiveComposition(next: CompositionFile): boolean {
@@ -1613,7 +1728,7 @@ function loadEffectiveComposition(next: CompositionFile): boolean {
   }
 }
 
-function applyBaseComposition(next: CompositionFile, path?: string): boolean {
+function applyBaseComposition(next: CompositionFile, path?: string, shouldResetHistory = true): boolean {
   if (scoreBusy || scorePlayer) return false;
   const candidate = structuredClone(next);
   const width = Number.isInteger(candidate.stage?.size?.[0]) && candidate.stage.size[0] >= 64 ? candidate.stage.size[0] : 1920;
@@ -1636,6 +1751,7 @@ function applyBaseComposition(next: CompositionFile, path?: string): boolean {
   compositionSelect.value = baseComposition.id;
   variationSelect.value = "";
   if (candidate.camera) applyCompositionCamera(candidate.camera);
+  if (shouldResetHistory) resetHistory(`Load ${baseComposition.title}`);
   rebuildPanel();
   updateStudioControls();
   updateSafeFrameOverlay();
@@ -1704,6 +1820,7 @@ function updateStudioControls(): void {
     : "Select or create a variation before saving it";
   openProjectButton.textContent = projectOpen ? "Change Project Folder" : "Open Project Folder";
   syncStagePanel();
+  updateHistoryButtons();
   updateScoreControls();
 }
 
@@ -2836,6 +2953,9 @@ async function main(): Promise<void> {
   openProjectButton.addEventListener("click", () => void openProject());
   saveCompositionButton.addEventListener("click", () => void writeActiveComposition());
   saveCompositionAsButton.addEventListener("click", () => void saveCompositionAs());
+  undoEditButton.addEventListener("click", undoEdit);
+  redoEditButton.addEventListener("click", redoEdit);
+  panelFilterInput.addEventListener("input", applyPanelFilter);
   addElementButton.addEventListener("click", () => {
     const definition = registry.get(addDefinitionSelect.value);
     if (!definition || (!("members" in definition) && definition.role !== "generator" && definition.role !== "field" && definition.role !== "simulation")) {
@@ -2941,7 +3061,20 @@ async function main(): Promise<void> {
       else if (selectedElementId) selectElement(undefined);
       return;
     }
-    if (typing || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (typing) return;
+    if (event.metaKey || event.ctrlKey) {
+      const modKey = event.key.toLowerCase();
+      if (modKey === "z") {
+        event.preventDefault();
+        if (event.shiftKey) redoEdit();
+        else undoEdit();
+      } else if (modKey === "y") {
+        event.preventDefault();
+        redoEdit();
+      }
+      return;
+    }
+    if (event.altKey) return;
     const key = event.key.toLowerCase();
     if (key === "w") setGizmoMode("translate");
     else if (key === "e") setGizmoMode("rotate");

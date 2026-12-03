@@ -25,6 +25,11 @@ export interface PanelEntry {
   params: Record<string, unknown>;
   presets?: Array<{ id: string; title: string; params: Record<string, unknown> }>;
   generic?: GenericControls;
+  collapsed?: boolean;
+  onToggleCollapse?: (collapsed: boolean) => void;
+  visible?: boolean;
+  onToggleVisible?: (visible: boolean) => void;
+  onSelect?: () => void;
   onChange: (changed: Record<string, unknown>) => void;
   onPreset?: (preset: { id: string; title: string; params: Record<string, unknown> }) => void;
   onSavePreset?: () => void;
@@ -125,6 +130,7 @@ export function renderSchemaControls(
 
     const label = addLabel(container, descriptorLabel(key, descriptor));
     const input = document.createElement("input");
+    const initialValue = Number(params[key] ?? descriptor.default);
     if (descriptor.type !== "seed") {
       input.type = "range";
       input.min = String(descriptor.min ?? 0);
@@ -134,31 +140,102 @@ export function renderSchemaControls(
           ? 1
           : descriptor.step ?? 0.1,
       );
+      input.value = String(initialValue);
+
+      const rangeRow = document.createElement("div");
+      rangeRow.className = "panel-range-row";
+      const readout = document.createElement("output");
+      readout.className = "panel-range-value";
+      const formatReadout = (val: number) => {
+        const text = descriptor.type === "integer"
+          ? String(Math.trunc(val))
+          : String(Number(val.toFixed(3)));
+        return descriptor.unit ? `${text} ${descriptor.unit}` : text;
+      };
+      readout.value = formatReadout(initialValue);
+      input.addEventListener("input", () => {
+        const nextVal = descriptor.type === "integer"
+          ? Math.trunc(Number(input.value))
+          : Number(input.value);
+        readout.value = formatReadout(nextVal);
+        onChange({ [key]: nextVal });
+      });
+      rangeRow.append(input, readout);
+      label.append(rangeRow);
     } else {
       input.type = "number";
       input.step = "1";
+      input.value = String(initialValue);
+      input.addEventListener("input", () => onChange({
+        [key]: Math.trunc(Number(input.value)),
+      }));
+      label.append(input);
     }
-    input.value = String(params[key] ?? descriptor.default);
-    input.addEventListener("input", () => onChange({
-      [key]: descriptor.type === "integer" || descriptor.type === "seed"
-        ? Math.trunc(Number(input.value))
-        : Number(input.value),
-    }));
-    label.append(input);
   }
 }
 
 export function renderPanel(container: HTMLElement, entry: PanelEntry): void {
   container.replaceChildren();
 
+  const header = document.createElement("div");
+  header.className = "panel-header";
+
+  let collapsed = entry.collapsed === true;
+  const body = document.createElement("div");
+  body.className = "panel-body";
+  body.hidden = collapsed;
+
+  if (entry.onToggleCollapse) {
+    const collapseBtn = document.createElement("button");
+    collapseBtn.type = "button";
+    collapseBtn.className = "panel-collapse-btn";
+    collapseBtn.textContent = collapsed ? "▸" : "▾";
+    collapseBtn.title = collapsed ? "Expand panel" : "Collapse panel";
+    collapseBtn.setAttribute("aria-expanded", String(!collapsed));
+    collapseBtn.addEventListener("click", () => {
+      collapsed = !collapsed;
+      body.hidden = collapsed;
+      collapseBtn.textContent = collapsed ? "▸" : "▾";
+      collapseBtn.title = collapsed ? "Expand panel" : "Collapse panel";
+      collapseBtn.setAttribute("aria-expanded", String(!collapsed));
+      entry.onToggleCollapse?.(collapsed);
+    });
+    header.append(collapseBtn);
+  }
+
   const heading = document.createElement("h3");
   heading.textContent = entry.title;
-  container.append(heading);
+  if (entry.onSelect) {
+    heading.style.cursor = "pointer";
+    heading.title = "Click to select in viewport";
+    heading.addEventListener("click", () => entry.onSelect?.());
+  }
+  header.append(heading);
 
-  if (entry.generic) renderGenericControls(container, entry.generic);
+  if (entry.onToggleVisible) {
+    let visible = entry.visible !== false;
+    const visBtn = document.createElement("button");
+    visBtn.type = "button";
+    visBtn.className = "panel-visibility-btn";
+    visBtn.textContent = visible ? "Hide" : "Show";
+    visBtn.setAttribute("aria-pressed", String(!visible));
+    visBtn.title = visible ? "Hide element in viewport" : "Show element in viewport";
+    visBtn.addEventListener("click", () => {
+      visible = !visible;
+      visBtn.textContent = visible ? "Hide" : "Show";
+      visBtn.setAttribute("aria-pressed", String(!visible));
+      visBtn.title = visible ? "Hide element in viewport" : "Show element in viewport";
+      entry.onToggleVisible?.(visible);
+    });
+    header.append(visBtn);
+  }
+
+  container.append(header, body);
+
+  if (entry.generic) renderGenericControls(body, entry.generic);
 
   if (entry.presets?.length || entry.onSavePreset) {
-    const presetLabel = addLabel(container, "Preset");
+    const presetLabel = addLabel(body, "Preset");
     const presetControls = document.createElement("div");
     presetControls.className = "panel-preset-controls";
     const select = document.createElement("select");
@@ -182,5 +259,5 @@ export function renderPanel(container: HTMLElement, entry: PanelEntry): void {
     presetLabel.append(presetControls);
   }
 
-  renderSchemaControls(container, entry.schema, entry.params, entry.onChange);
+  renderSchemaControls(body, entry.schema, entry.params, entry.onChange);
 }
