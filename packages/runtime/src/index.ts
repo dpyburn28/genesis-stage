@@ -569,6 +569,22 @@ export class CompositionRuntime {
     return ids;
   }
 
+  getElementContainer(id: string): THREE.Group | undefined {
+    return this.loaded.get(id)?.container;
+  }
+
+  getElementIdForObject(object: THREE.Object3D | null): string | undefined {
+    let current: THREE.Object3D | null = object;
+    while (current) {
+      const elementId = current.userData?.elementId;
+      if (typeof elementId === "string" && this.loaded.has(elementId)) {
+        return elementId;
+      }
+      current = current.parent;
+    }
+    return undefined;
+  }
+
   getElementWorldCenter(id: string): [number, number, number] | undefined {
     const element = this.loaded.get(id);
     if (!element?.container) return undefined;

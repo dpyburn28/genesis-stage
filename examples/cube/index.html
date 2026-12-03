@@ -29,7 +29,12 @@
       </select>
       <button type="button" data-camera-action="reset" title="Restore the default camera view">Reset camera</button>
       <button type="button" data-camera-action="frame-scene" title="Fit the whole scene in view">Frame scene</button>
-      <button type="button" data-camera-action="frame-tree" title="Fit the tree in view">Frame tree</button>
+      <button type="button" data-camera-action="frame-selected" title="Fit the selected element in view (F)" disabled>Frame selected</button>
+      <button type="button" data-gizmo-mode="translate" aria-pressed="true" title="Move selected element (W)">Move</button>
+      <button type="button" data-gizmo-mode="rotate" aria-pressed="false" title="Rotate selected element (E)">Rotate</button>
+      <button type="button" data-gizmo-mode="scale" aria-pressed="false" title="Scale selected element (R)">Scale</button>
+      <button type="button" id="gizmo-space" title="Toggle world/local gizmo space">World</button>
+      <button type="button" id="deselect-element" title="Clear element selection (Escape)" hidden>Deselect</button>
       <button type="button" id="resume-camera-rig" hidden>Resume camera rig</button>
       <span>Drag to orbit · right-drag to pan · scroll to zoom</span>
     </nav>

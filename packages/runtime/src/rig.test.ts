@@ -133,6 +133,10 @@ describe("camera rigs", () => {
     expect(runtime.getRenderableElementIds()).toEqual(["my-box"]);
     expect(runtime.getElementWorldCenter("my-box")).toEqual([10, 20, 30]);
     expect(runtime.getElementWorldCenter("missing")).toBeUndefined();
+    const container = runtime.getElementContainer("my-box");
+    expect(container).toBeDefined();
+    expect(runtime.getElementIdForObject(container!.children[0] ?? null)).toBe("my-box");
+    expect(runtime.getElementIdForObject(null)).toBeUndefined();
 
     const center = runtime.getElementWorldCenter("my-box")!;
     expect(runtime.setCameraRigTarget(center)).toBe(true);

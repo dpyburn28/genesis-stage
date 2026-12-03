@@ -39,6 +39,7 @@ import {
 import type {
   CompositionCamera,
   CompositionFile,
+  ElementTransform,
   OfflineTakeFile,
   Preset,
   PresetFile,
@@ -48,8 +49,9 @@ import type {
   TakeFile,
   VariationFile,
 } from "@gen-stage/contract";
-import { Box3, Color, Euler, MathUtils, REVISION, Sphere, Vector3, type Object3D } from "three";
+import { Box3, BoxHelper, Color, Euler, Group, MathUtils, Raycaster, REVISION, Sphere, Vector2, Vector3, type Object3D } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { LIVE_RECORDING_MIME, LiveCanvasRecorder } from "./live-recorder";
 import { colorGain, feedbackTrail } from "./effects";
 import { ScoreEditor, scoreEntries, scoreTargets } from "./score-editor";
@@ -96,10 +98,15 @@ const frameSceneButton = requireElement(
   cameraToolbar.querySelector<HTMLButtonElement>("[data-camera-action='frame-scene']"),
   "frame scene",
 );
-const frameTreeButton = requireElement(
-  cameraToolbar.querySelector<HTMLButtonElement>("[data-camera-action='frame-tree']"),
-  "frame tree",
+const frameSelectedButton = requireElement(
+  cameraToolbar.querySelector<HTMLButtonElement>("[data-camera-action='frame-selected']"),
+  "frame selected",
 );
+const gizmoModeButtons = Array.from(
+  cameraToolbar.querySelectorAll<HTMLButtonElement>("[data-gizmo-mode]"),
+);
+const gizmoSpaceButton = requireElement(document.querySelector<HTMLButtonElement>("#gizmo-space"), "#gizmo-space");
+const deselectElementButton = requireElement(document.querySelector<HTMLButtonElement>("#deselect-element"), "#deselect-element");
 const saveCompositionButton = requireElement(document.querySelector<HTMLButtonElement>("#save-composition"), "#save-composition");
 const saveCompositionAsButton = requireElement(document.querySelector<HTMLButtonElement>("#save-composition-as"), "#save-composition-as");
 const addElementButton = requireElement(document.querySelector<HTMLButtonElement>("#add-element"), "#add-element");
@@ -233,6 +240,29 @@ let offlineAbort: AbortController | undefined;
 let offlineFinalizing = false;
 const scoreDisabledControls = new Map<HTMLButtonElement | HTMLSelectElement, boolean>();
 const elementScaleLocks = new Map<string, boolean>();
+const elementTransformSyncs = new Map<string, (value: ElementTransform) => void>();
+let selectedElementId: string | undefined;
+let gizmoMode: "translate" | "rotate" | "scale" = "translate";
+let gizmoSpace: "world" | "local" = "world";
+
+const selectionBox = new BoxHelper(new Group(), 0x60a5fa);
+selectionBox.visible = false;
+selectionBox.userData.stageBackground = true;
+stage.scene.add(selectionBox);
+
+const transformControls = new TransformControls(stage.camera, stage.renderer.domElement);
+transformControls.setMode(gizmoMode);
+transformControls.setSpace(gizmoSpace);
+const transformGizmoHelper = transformControls.getHelper();
+transformGizmoHelper.userData.stageBackground = true;
+transformGizmoHelper.traverse((child) => {
+  child.userData.stageBackground = true;
+});
+stage.scene.add(transformGizmoHelper);
+
+const raycaster = new Raycaster();
+const pointerNdc = new Vector2();
+let pointerDownPos: { x: number; y: number } | undefined;
 const demoSceneFiles = {
   m5: "/composition.json",
   "dynamic-sky": "/dynamic-sky-composition.json",
@@ -750,16 +780,139 @@ frameSceneButton.addEventListener("click", () => {
   frameObjects(frameableSceneObjects());
   syncCameraPanel();
 });
-frameTreeButton.addEventListener("click", () => {
-  const treeObject = stage.scene.getObjectByName("Tree");
-  if (!treeObject) {
-    status("No tree in the current composition");
+frameSelectedButton.addEventListener("click", () => {
+  const container = selectedElementId ? runtime.getElementContainer(selectedElementId) : undefined;
+  if (!container) {
+    status("Select an element in the viewport or panel to frame it");
     return;
   }
   pauseCameraRig();
   cameraLookAtMode = "point";
-  frameObject(treeObject);
+  frameObject(container);
   syncCameraPanel();
+});
+
+function setGizmoMode(mode: "translate" | "rotate" | "scale"): void {
+  gizmoMode = mode;
+  transformControls.setMode(mode);
+  for (const button of gizmoModeButtons) {
+    button.setAttribute("aria-pressed", String(button.dataset.gizmoMode === mode));
+  }
+}
+
+for (const button of gizmoModeButtons) {
+  button.addEventListener("click", () => {
+    const mode = button.dataset.gizmoMode;
+    if (mode === "translate" || mode === "rotate" || mode === "scale") setGizmoMode(mode);
+  });
+}
+
+gizmoSpaceButton.addEventListener("click", () => {
+  gizmoSpace = gizmoSpace === "world" ? "local" : "world";
+  transformControls.setSpace(gizmoSpace);
+  gizmoSpaceButton.textContent = gizmoSpace === "world" ? "World" : "Local";
+});
+
+deselectElementButton.addEventListener("click", () => selectElement(undefined));
+
+function refreshSelectionHelpers(): void {
+  const container = selectedElementId ? runtime.getElementContainer(selectedElementId) : undefined;
+  const canEditTransform = Boolean(container && !activeVariation && !scorePlayer && !recorder && !recordingStarting && !offlineAbort);
+  frameSelectedButton.disabled = !container;
+  deselectElementButton.hidden = !container;
+
+  for (const panel of sceneControls.querySelectorAll<HTMLElement>(".control-panel[data-element-id]")) {
+    panel.classList.toggle("is-selected", panel.dataset.elementId === selectedElementId);
+  }
+
+  if (container) {
+    selectionBox.setFromObject(container);
+    selectionBox.visible = true;
+  } else {
+    selectionBox.visible = false;
+  }
+
+  if (canEditTransform && container) {
+    if (transformControls.object !== container) transformControls.attach(container);
+  } else {
+    transformControls.detach();
+  }
+}
+
+function selectElement(id: string | undefined, scrollIntoView = false): void {
+  if (id && !runtime.getElementContainer(id)) id = undefined;
+  selectedElementId = id;
+  refreshSelectionHelpers();
+  if (id && scrollIntoView) {
+    const panel = sceneControls.querySelector<HTMLElement>(`.control-panel[data-element-id="${CSS.escape(id)}"]`);
+    panel?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+}
+
+transformControls.addEventListener("dragging-changed", (event) => {
+  cameraControls.enabled = !event.value;
+  if (!event.value) scheduleCompositionSave();
+});
+
+transformControls.addEventListener("objectChange", () => {
+  if (!selectedElementId || activeVariation || scorePlayer) return;
+  const container = runtime.getElementContainer(selectedElementId);
+  if (!container) return;
+
+  const round = (n: number) => Number(n.toFixed(3));
+  const nextTransform: ElementTransform = {
+    position: [round(container.position.x), round(container.position.y), round(container.position.z)],
+    rotation: [
+      round(MathUtils.radToDeg(container.rotation.x)),
+      round(MathUtils.radToDeg(container.rotation.y)),
+      round(MathUtils.radToDeg(container.rotation.z)),
+    ],
+    scale: [round(container.scale.x), round(container.scale.y), round(container.scale.z)],
+  };
+  runtime.setElementTransform(selectedElementId, nextTransform);
+  selectionBox.setFromObject(container);
+
+  const compact = compactElementTransform(nextTransform);
+  const element = composition.elements.find((candidate) => candidate.id === selectedElementId);
+  if (element) {
+    if (compact) element.transform = compact;
+    else delete element.transform;
+  }
+  const baseTarget = baseComposition.elements.find((candidate) => candidate.id === selectedElementId);
+  if (baseTarget) {
+    if (compact) baseTarget.transform = structuredClone(compact);
+    else delete baseTarget.transform;
+  }
+  elementTransformSyncs.get(selectedElementId)?.(nextTransform);
+});
+
+stage.renderer.domElement.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0) return;
+  pointerDownPos = { x: event.clientX, y: event.clientY };
+});
+
+stage.renderer.domElement.addEventListener("pointerup", (event) => {
+  if (event.button !== 0 || !pointerDownPos) return;
+  const dx = event.clientX - pointerDownPos.x;
+  const dy = event.clientY - pointerDownPos.y;
+  pointerDownPos = undefined;
+  if (dx * dx + dy * dy > 25 || transformControls.dragging || scorePlayer || offlineAbort) return;
+
+  const rect = stage.renderer.domElement.getBoundingClientRect();
+  pointerNdc.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+  pointerNdc.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointerNdc, stage.camera);
+  const hits = raycaster.intersectObjects(frameableSceneObjects(), true);
+  let pickedId: string | undefined;
+  for (const hit of hits) {
+    if (hit.object.userData.stageBackground === true) continue;
+    const id = runtime.getElementIdForObject(hit.object);
+    if (id) {
+      pickedId = id;
+      break;
+    }
+  }
+  selectElement(pickedId, true);
 });
 
 function resolveDefinitionParams(
@@ -895,6 +1048,7 @@ function editBaseComposition(edit: (draft: CompositionFile) => void): void {
 }
 
 function rebuildPanel(): void {
+  elementTransformSyncs.clear();
   sceneControls.replaceChildren();
   for (const baseElement of baseComposition.elements) {
     const element = composition.elements.find((candidate) => candidate.id === baseElement.id);
@@ -938,12 +1092,19 @@ function rebuildPanel(): void {
           onScaleLockChange: (locked) => {
             elementScaleLocks.set(element.id, locked);
           },
+          onReady: (sync) => {
+            elementTransformSyncs.set(element.id, sync);
+          },
           onChange: (transform) => {
             if (activeVariation) {
               status("Switch to the base composition to edit element transforms");
               return;
             }
             runtime.setElementTransform(element.id, transform);
+            if (selectedElementId === element.id) {
+              const container = runtime.getElementContainer(element.id);
+              if (container) selectionBox.setFromObject(container);
+            }
             const compact = compactElementTransform(transform);
             if (compact) element.transform = compact;
             else delete element.transform;
@@ -1026,6 +1187,14 @@ function rebuildPanel(): void {
       if (actionButtons[1]) actionButtons[1].disabled = index >= baseComposition.elements.length - 1;
     }
     elementPanel.append(elementActions);
+    if (hasRenderableRoot(definition)) {
+      const heading = elementPanel.querySelector("h3");
+      if (heading) {
+        heading.style.cursor = "pointer";
+        heading.title = "Click to select in viewport";
+        heading.addEventListener("click", () => selectElement(element.id));
+      }
+    }
 
     for (const baseLayer of baseElement.layers ?? []) {
       const layer = element.layers?.find((candidate) => candidate.id === baseLayer.id);
@@ -1180,13 +1349,15 @@ function rebuildPanel(): void {
       })));
     }
   }
-  frameTreeButton.hidden = !stage.scene.getObjectByName("Tree");
   saveGrassPresetButton.hidden = !composition.elements.some((element) => element.definition === "grass");
   refreshCameraElements();
   syncCameraPanel();
+  refreshSelectionHelpers();
 }
 
 function loadEffectiveComposition(next: CompositionFile): boolean {
+  transformControls.detach();
+  selectionBox.visible = false;
   try {
     runtime.load(next, [...projectGrassPresets, ...shippedPresets]);
     composition = next;
@@ -1343,6 +1514,7 @@ function updateScoreControls(): void {
   cancelExportButton.hidden = !offline;
   cancelExportButton.disabled = offlineFinalizing;
   playScoreButton.textContent = scorePlaying ? "Pause" : "Play";
+  refreshSelectionHelpers();
 }
 
 async function refreshScoreChoices(): Promise<void> {
@@ -2507,8 +2679,25 @@ async function main(): Promise<void> {
   });
   exitCleanViewButton.addEventListener("click", () => setCleanView(false));
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && document.body.classList.contains("clean-stage")) {
-      setCleanView(false);
+    const active = document.activeElement;
+    const typing = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || active instanceof HTMLSelectElement;
+    if (event.key === "Escape") {
+      if (document.body.classList.contains("clean-stage")) setCleanView(false);
+      else if (selectedElementId) selectElement(undefined);
+      return;
+    }
+    if (typing || event.metaKey || event.ctrlKey || event.altKey) return;
+    const key = event.key.toLowerCase();
+    if (key === "w") setGizmoMode("translate");
+    else if (key === "e") setGizmoMode("rotate");
+    else if (key === "r") setGizmoMode("scale");
+    else if (key === "f") {
+      const container = selectedElementId ? runtime.getElementContainer(selectedElementId) : undefined;
+      pauseCameraRig();
+      cameraLookAtMode = "point";
+      if (container) frameObject(container);
+      else frameObjects(frameableSceneObjects());
+      syncCameraPanel();
     }
   });
   startRecordingButton.addEventListener("click", () => void startRecording());

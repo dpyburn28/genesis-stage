@@ -6,6 +6,7 @@ export interface TransformControl {
   disabled?: boolean;
   scaleLocked?: boolean;
   onScaleLockChange?: (locked: boolean) => void;
+  onReady?: (sync: (value: ElementTransform) => void) => void;
 }
 
 export interface GenericControls {
@@ -130,6 +131,21 @@ export function renderTransformControls(
     rows.set(axis.key, axisControl);
     group.append(axisControl.row);
   }
+
+  control.onReady?.((next) => {
+    for (const axis of axes) {
+      values[axis.key] = [...next[axis.key]] as ElementTransform[TransformKey];
+      const axisInputs = rows.get(axis.key)?.inputs;
+      if (!axisInputs) continue;
+      for (let i = 0; i < axisInputs.length; i += 1) {
+        const input = axisInputs[i];
+        if (typeof document !== "undefined" && document.activeElement === input) continue;
+        const rounded = Number((next[axis.key][i] ?? 0).toFixed(2));
+        const formatted = String(Object.is(rounded, -0) ? 0 : rounded);
+        if (input.value !== formatted) input.value = formatted;
+      }
+    }
+  });
 
   container.append(group);
 }
