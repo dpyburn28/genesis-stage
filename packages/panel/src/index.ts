@@ -13,6 +13,8 @@ export type {
   CameraSettings,
   CameraState,
 } from "./camera";
+export { renderStageControls } from "./stage";
+export type { StageControlsController, StageControlsOptions, StageSettingsState } from "./stage";
 
 export interface PanelEntry {
   id: string;

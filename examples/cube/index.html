@@ -7,6 +7,10 @@
   </head>
   <body>
     <canvas id="stage"></canvas>
+    <div id="stage-safe-frame" aria-hidden="true" hidden>
+      <div class="safe-frame-box"></div>
+    </div>
+    <div id="left-dock">
     <nav id="camera-controls" aria-label="Stage camera controls">
       <label for="demo-scene">Scene</label>
       <select id="demo-scene" aria-label="Demo scene">
@@ -35,6 +39,10 @@
       <button type="button" data-gizmo-mode="scale" aria-pressed="false" title="Scale selected element (R)">Scale</button>
       <button type="button" id="gizmo-space" title="Toggle world/local gizmo space">World</button>
       <button type="button" id="deselect-element" title="Clear element selection (Escape)" hidden>Deselect</button>
+      <button type="button" id="toggle-grid" aria-pressed="false" title="Toggle ground grid (G)">Grid</button>
+      <button type="button" id="toggle-axes" aria-pressed="false" title="Toggle world origin axes">Axes</button>
+      <button type="button" id="toggle-safe-frame" aria-pressed="false" title="Toggle export aspect safe-frame">Safe frame</button>
+      <button type="button" id="toggle-fit-aspect" aria-pressed="false" title="Fit viewport to stage aspect ratio instead of fullscreen">Fit aspect</button>
       <button type="button" id="resume-camera-rig" hidden>Resume camera rig</button>
       <span>Drag to orbit · right-drag to pan · scroll to zoom</span>
     </nav>
@@ -105,9 +113,11 @@
       <p class="studio-help">Recording starts immediately and saves automatically after the selected duration; Stop and save ends it early.</p>
       <output id="project-status" aria-live="polite">Demo only — open a project folder to save, create variations, or record.</output>
     </nav>
+    </div>
     <section id="score-editor" aria-label="Score editor" hidden></section>
     <form id="controls">
       <section id="camera-panel" class="control-panel" aria-label="Camera controls"></section>
+      <section id="stage-panel" class="control-panel" aria-label="Stage settings"></section>
       <div id="scene-controls"></div>
     </form>
     <div id="project-actions">

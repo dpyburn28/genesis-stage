@@ -22,7 +22,7 @@ import { orbitRig } from "@gen-stage/rig-orbit";
 import { pathRig } from "@gen-stage/rig-path";
 import { driftRig } from "@gen-stage/rig-drift";
 import { sand } from "@gen-stage/simulation-sand";
-import { renderCameraControls, renderPanel } from "@gen-stage/panel";
+import { renderCameraControls, renderPanel, renderStageControls } from "@gen-stage/panel";
 import type { CameraConstraints, CameraLookAtMode, CameraState } from "@gen-stage/panel";
 import { createProjectStore } from "./desktop-store";
 import type { Recorder, RecorderOutput } from "@gen-stage/runtime";
@@ -49,7 +49,7 @@ import type {
   TakeFile,
   VariationFile,
 } from "@gen-stage/contract";
-import { Box3, BoxHelper, Color, Euler, Group, MathUtils, Raycaster, REVISION, Sphere, Vector2, Vector3, type Object3D } from "three";
+import { AxesHelper, Box3, BoxHelper, Color, Euler, GridHelper, Group, MathUtils, Raycaster, REVISION, Sphere, Vector2, Vector3, type Object3D } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { LIVE_RECORDING_MIME, LiveCanvasRecorder } from "./live-recorder";
@@ -66,7 +66,10 @@ function requireElement<T extends Element>(element: T | null, selector: string):
 const canvas = requireElement(document.querySelector<HTMLCanvasElement>("#stage"), "#stage");
 const controls = requireElement(document.querySelector<HTMLFormElement>("#controls"), "#controls");
 const cameraPanel = requireElement(document.querySelector<HTMLElement>("#camera-panel"), "#camera-panel");
+const stagePanel = requireElement(document.querySelector<HTMLElement>("#stage-panel"), "#stage-panel");
 const sceneControls = requireElement(document.querySelector<HTMLElement>("#scene-controls"), "#scene-controls");
+const stageSafeFrame = requireElement(document.querySelector<HTMLElement>("#stage-safe-frame"), "#stage-safe-frame");
+const safeFrameBox = requireElement(stageSafeFrame.querySelector<HTMLElement>(".safe-frame-box"), ".safe-frame-box");
 const cameraToolbar = requireElement(document.querySelector<HTMLElement>("#camera-controls"), "#camera-controls");
 const studioToolbar = requireElement(document.querySelector<HTMLElement>("#studio-toolbar"), "#studio-toolbar");
 const demoSceneSelect = requireElement(document.querySelector<HTMLSelectElement>("#demo-scene"), "#demo-scene");
@@ -107,6 +110,10 @@ const gizmoModeButtons = Array.from(
 );
 const gizmoSpaceButton = requireElement(document.querySelector<HTMLButtonElement>("#gizmo-space"), "#gizmo-space");
 const deselectElementButton = requireElement(document.querySelector<HTMLButtonElement>("#deselect-element"), "#deselect-element");
+const toggleGridButton = requireElement(document.querySelector<HTMLButtonElement>("#toggle-grid"), "#toggle-grid");
+const toggleAxesButton = requireElement(document.querySelector<HTMLButtonElement>("#toggle-axes"), "#toggle-axes");
+const toggleSafeFrameButton = requireElement(document.querySelector<HTMLButtonElement>("#toggle-safe-frame"), "#toggle-safe-frame");
+const toggleFitAspectButton = requireElement(document.querySelector<HTMLButtonElement>("#toggle-fit-aspect"), "#toggle-fit-aspect");
 const saveCompositionButton = requireElement(document.querySelector<HTMLButtonElement>("#save-composition"), "#save-composition");
 const saveCompositionAsButton = requireElement(document.querySelector<HTMLButtonElement>("#save-composition-as"), "#save-composition-as");
 const addElementButton = requireElement(document.querySelector<HTMLButtonElement>("#add-element"), "#add-element");
@@ -263,6 +270,66 @@ stage.scene.add(transformGizmoHelper);
 const raycaster = new Raycaster();
 const pointerNdc = new Vector2();
 let pointerDownPos: { x: number; y: number } | undefined;
+
+let showGrid = false;
+let showAxes = false;
+let showSafeFrame = false;
+let fitStageAspect = false;
+
+const gridHelper = new GridHelper(2000, 40, 0x475569, 0x1e293b);
+gridHelper.visible = false;
+gridHelper.userData.stageBackground = true;
+stage.scene.add(gridHelper);
+
+const axesHelper = new AxesHelper(250);
+axesHelper.visible = false;
+axesHelper.userData.stageBackground = true;
+stage.scene.add(axesHelper);
+
+function updateSafeFrameOverlay(): void {
+  const [stageW, stageH] = baseComposition?.stage?.size ?? [1920, 1080];
+  const targetAspect = stageW / Math.max(1, stageH);
+  const viewW = window.innerWidth;
+  const viewH = window.innerHeight;
+  const viewAspect = viewW / Math.max(1, viewH);
+  let boxW = viewW;
+  let boxH = viewH;
+  if (viewAspect > targetAspect) {
+    boxH = viewH;
+    boxW = Math.round(boxH * targetAspect);
+  } else {
+    boxW = viewW;
+    boxH = Math.round(boxW / targetAspect);
+  }
+  if (fitStageAspect) {
+    canvas.style.width = `${boxW}px`;
+    canvas.style.height = `${boxH}px`;
+  } else {
+    canvas.style.width = "100vw";
+    canvas.style.height = "100vh";
+  }
+  stageSafeFrame.hidden = !showSafeFrame;
+  if (!showSafeFrame) return;
+  safeFrameBox.style.width = `${boxW}px`;
+  safeFrameBox.style.height = `${boxH}px`;
+}
+
+window.addEventListener("resize", updateSafeFrameOverlay);
+
+function setHelpersVisibleForRender(visible: boolean): void {
+  if (!visible) {
+    gridHelper.visible = false;
+    axesHelper.visible = false;
+    selectionBox.visible = false;
+    transformControls.detach();
+    stageSafeFrame.hidden = true;
+  } else {
+    gridHelper.visible = showGrid;
+    axesHelper.visible = showAxes;
+    updateSafeFrameOverlay();
+    refreshSelectionHelpers();
+  }
+}
 const demoSceneFiles = {
   m5: "/composition.json",
   "dynamic-sky": "/dynamic-sky-composition.json",
@@ -704,6 +771,68 @@ function persistCameraToComposition(): void {
   scheduleCompositionSave();
 }
 
+const stagePanelController = renderStageControls(stagePanel, {
+  initial: {
+    background: "#111827",
+    size: [1920, 1080],
+    fps: 60,
+    seed: 1,
+  },
+  onRandomizeSeed() {
+    if (!baseComposition || activeVariation || scorePlayer || scoreBusy) return;
+    const array = new Uint32Array(1);
+    crypto.getRandomValues(array);
+    const seed = Math.max(1, array[0] % 100000);
+    const draft = structuredClone(baseComposition);
+    draft.seed = seed;
+    if (applyBaseComposition(draft, compositionPath)) {
+      if (projectOpen) scheduleCompositionSave();
+      else status(`Updated composition seed to ${seed}`);
+    }
+  },
+  onChange(changed) {
+    if (!baseComposition || activeVariation || scorePlayer || scoreBusy) return;
+    if (changed.background !== undefined) {
+      baseComposition.stage.background = changed.background;
+      composition.stage.background = changed.background;
+      stage.scene.background = new Color(changed.background);
+      scheduleCompositionSave();
+    }
+    if (changed.size !== undefined) {
+      baseComposition.stage.size = [...changed.size];
+      composition.stage.size = [...changed.size];
+      stage.setSize(changed.size[0], changed.size[1]);
+      updateSafeFrameOverlay();
+      scheduleCompositionSave();
+    }
+    if (changed.fps !== undefined) {
+      baseComposition.stage.fps = changed.fps;
+      composition.stage.fps = changed.fps;
+      scheduleCompositionSave();
+    }
+    if (changed.seed !== undefined) {
+      const draft = structuredClone(baseComposition);
+      draft.seed = changed.seed;
+      if (applyBaseComposition(draft, compositionPath)) {
+        if (projectOpen) scheduleCompositionSave();
+      }
+    }
+  },
+});
+
+function syncStagePanel(): void {
+  if (!baseComposition) return;
+  stagePanelController.sync(
+    {
+      background: baseComposition.stage.background,
+      size: [...baseComposition.stage.size] as [number, number],
+      fps: baseComposition.stage.fps,
+      seed: baseComposition.seed,
+    },
+    Boolean(activeVariation || scorePlayer || scoreBusy),
+  );
+}
+
 function syncCameraPanel(): void {
   cameraPanelController.sync(readCameraState());
   cameraPanelController.setRigStatus(rigConfigured(), runtime.rigPaused);
@@ -814,6 +943,29 @@ gizmoSpaceButton.addEventListener("click", () => {
 });
 
 deselectElementButton.addEventListener("click", () => selectElement(undefined));
+
+function toggleGrid(): void {
+  showGrid = !showGrid;
+  gridHelper.visible = showGrid;
+  toggleGridButton.setAttribute("aria-pressed", String(showGrid));
+}
+
+toggleGridButton.addEventListener("click", toggleGrid);
+toggleAxesButton.addEventListener("click", () => {
+  showAxes = !showAxes;
+  axesHelper.visible = showAxes;
+  toggleAxesButton.setAttribute("aria-pressed", String(showAxes));
+});
+toggleSafeFrameButton.addEventListener("click", () => {
+  showSafeFrame = !showSafeFrame;
+  toggleSafeFrameButton.setAttribute("aria-pressed", String(showSafeFrame));
+  updateSafeFrameOverlay();
+});
+toggleFitAspectButton.addEventListener("click", () => {
+  fitStageAspect = !fitStageAspect;
+  toggleFitAspectButton.setAttribute("aria-pressed", String(fitStageAspect));
+  updateSafeFrameOverlay();
+});
 
 function refreshSelectionHelpers(): void {
   const container = selectedElementId ? runtime.getElementContainer(selectedElementId) : undefined;
@@ -1383,12 +1535,16 @@ function loadEffectiveComposition(next: CompositionFile): boolean {
 function applyBaseComposition(next: CompositionFile, path?: string): boolean {
   if (scoreBusy || scorePlayer) return false;
   const candidate = structuredClone(next);
+  const width = Number.isInteger(candidate.stage?.size?.[0]) && candidate.stage.size[0] >= 64 ? candidate.stage.size[0] : 1920;
+  const height = Number.isInteger(candidate.stage?.size?.[1]) && candidate.stage.size[1] >= 64 ? candidate.stage.size[1] : 1080;
+  const fps = Number.isInteger(candidate.stage?.fps) && candidate.stage.fps >= 1 ? candidate.stage.fps : 60;
   candidate.stage = {
     ...candidate.stage,
-    size: [1920, 1080],
-    fps: 60,
+    size: [width, height],
+    fps,
   };
   if (!loadEffectiveComposition(candidate)) return false;
+  stage.setSize(width, height);
   stage.scene.background = new Color(candidate.stage.background);
   baseComposition = structuredClone(candidate);
   activeVariation = undefined;
@@ -1401,6 +1557,7 @@ function applyBaseComposition(next: CompositionFile, path?: string): boolean {
   if (candidate.camera) applyCompositionCamera(candidate.camera);
   rebuildPanel();
   updateStudioControls();
+  updateSafeFrameOverlay();
   status(`Loaded ${baseComposition.title}${runtime.deterministic ? "" : " — contains live-only, non-deterministic effects."}`);
   return true;
 }
@@ -1469,6 +1626,7 @@ function updateStudioControls(): void {
     ? "Save the current grass settings as a reusable preset"
     : "Open a project folder to save a grass preset";
   openProjectButton.textContent = projectOpen ? "Change Project Folder" : "Open Project Folder";
+  syncStagePanel();
   updateScoreControls();
 }
 
@@ -1971,12 +2129,13 @@ async function exportScore(): Promise<void> {
     status("Open a project folder before exporting an offline take.");
     return;
   }
-  if (!Number.isInteger(player.duration) || player.duration < 30 || player.duration > 180 || player.fps !== 60) {
-    status("Offline export requires a whole-second score of 30–180 seconds at 60 fps.");
+  if (!Number.isInteger(player.duration) || player.duration < 30 || player.duration > 180 || player.fps < 1) {
+    status("Offline export requires a whole-second score of 30–180 seconds.");
     return;
   }
-  if (canvas.width !== 1920 || canvas.height !== 1080) {
-    status("Offline export requires a 1920×1080 stage.");
+  const [exportWidth, exportHeight] = snapshot.composition.stage.size;
+  if (canvas.width !== exportWidth || canvas.height !== exportHeight) {
+    status(`Offline export requires a ${exportWidth}×${exportHeight} stage.`);
     return;
   }
   const snapshot = structuredClone(inputs);
@@ -2002,6 +2161,7 @@ async function exportScore(): Promise<void> {
   scorePlaying = false;
   scoreWantedTime = previousTime;
   cameraControls.enabled = false;
+  setHelpersVisibleForRender(false);
   updateScoreControls();
   let result = "";
   let committedPath = "";
@@ -2032,7 +2192,7 @@ async function exportScore(): Promise<void> {
       },
       seed: snapshot.composition.seed, mode: "offline", deterministic: true,
       output: {
-        file: writer.path, size: [1920, 1080], fps: 60,
+        file: writer.path, size: [exportWidth, exportHeight], fps: player.fps,
         mimeType: "video/webm;codecs=vp9,opus", duration: player.duration,
       },
       environment: { packages: versions, three: `0.${REVISION}.0` },
@@ -2071,6 +2231,7 @@ async function exportScore(): Promise<void> {
     cameraControls.enabled = previousCameraEnabled;
     offlineAbort = undefined;
     offlineFinalizing = false;
+    setHelpersVisibleForRender(true);
     updateStudioControls();
     status(result);
   }
@@ -2394,7 +2555,10 @@ function setRecordingUi(recording: boolean): void {
   studioToolbar.querySelectorAll<HTMLButtonElement | HTMLSelectElement>("button, select").forEach((control) => {
     control.disabled = recording && control !== stopRecordingButton;
   });
-  if (!recording) updateStudioControls();
+  if (!recording) {
+    setHelpersVisibleForRender(true);
+    updateStudioControls();
+  }
   updateScoreControls();
 }
 
@@ -2450,8 +2614,8 @@ async function finishRecording(): Promise<void> {
       deterministic: runtime.deterministic,
       output: {
         file: videoPath,
-        size: [1920, 1080],
-        fps: 60,
+        size: [...baseComposition.stage.size] as [number, number],
+        fps: baseComposition.stage.fps,
         mimeType: output.mimeType,
       },
       environment: {
@@ -2485,8 +2649,8 @@ async function startRecording(): Promise<void> {
     status("A recording is already in progress");
     return;
   }
-  const width = 1920;
-  const height = 1080;
+  const [width, height] = baseComposition.stage.size;
+  const fps = baseComposition.stage.fps;
   if (canvas.width !== width || canvas.height !== height) {
     status(`Recording requires a ${width}×${height} stage`);
     return;
@@ -2497,8 +2661,9 @@ async function startRecording(): Promise<void> {
     return;
   }
   recordingStarting = true;
-  const liveRecorder = new LiveCanvasRecorder(canvas, 60);
+  const liveRecorder = new LiveCanvasRecorder(canvas, fps);
   recorder = liveRecorder;
+  setHelpersVisibleForRender(false);
   setRecordingUi(true);
   stopRecordingButton.disabled = true;
   try {
@@ -2691,6 +2856,7 @@ async function main(): Promise<void> {
     if (key === "w") setGizmoMode("translate");
     else if (key === "e") setGizmoMode("rotate");
     else if (key === "r") setGizmoMode("scale");
+    else if (key === "g") toggleGrid();
     else if (key === "f") {
       const container = selectedElementId ? runtime.getElementContainer(selectedElementId) : undefined;
       pauseCameraRig();

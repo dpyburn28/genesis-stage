@@ -10,40 +10,75 @@ body {
 }
 
 #stage {
+  position: fixed;
+  inset: 0;
+  margin: auto;
   display: block;
-  width: 100vw;
-  height: 100vh;
+}
+
+#stage-safe-frame {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1;
+}
+
+#stage-safe-frame[hidden] {
+  display: none;
+}
+
+.safe-frame-box {
+  border: 1px dashed rgb(248 250 252 / 75%);
+  box-shadow: 0 0 0 9999px rgb(0 0 0 / 35%);
+  background-image:
+    linear-gradient(to right, transparent 33.2%, rgb(248 250 252 / 18%) 33.3%, transparent 33.4%, transparent 66.5%, rgb(248 250 252 / 18%) 66.6%, transparent 66.7%),
+    linear-gradient(to bottom, transparent 33.2%, rgb(248 250 252 / 18%) 33.3%, transparent 33.4%, transparent 66.5%, rgb(248 250 252 / 18%) 66.6%, transparent 66.7%);
+}
+
+#left-dock {
+  position: fixed;
+  left: 16px;
+  top: 16px;
+  bottom: 52px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: min(760px, calc(100vw - 320px));
+  pointer-events: none;
 }
 
 #camera-controls,
 #studio-toolbar {
-  position: fixed;
-  left: 16px;
-  top: 16px;
+  position: static;
+  pointer-events: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  max-width: min(760px, calc(100vw - 32px));
+  max-width: 100%;
   padding: 10px 12px;
   border-radius: 8px;
   background: rgb(0 0 0 / 70%);
+  box-sizing: border-box;
 }
 
 #camera-controls {
+  flex: 0 0 auto;
   flex-direction: row;
   flex-wrap: wrap;
-  max-width: min(620px, calc(100vw - 32px));
   gap: 8px;
 }
 
 #studio-toolbar {
-  top: 104px;
+  flex: 1 1 auto;
+  min-height: 0;
   align-items: stretch;
-  max-width: min(760px, calc(100vw - 360px));
-  max-height: calc(100vh - 120px);
   overflow-y: auto;
-  box-sizing: border-box;
 }
 
 .studio-row {
@@ -390,6 +425,28 @@ body {
 
 .camera-subsection label {
   margin: 3px 0;
+}
+
+.stage-seed-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stage-seed-group button {
+  padding: 2px 6px;
+  border: 1px solid #475569;
+  border-radius: 4px;
+  background: #1e293b;
+  color: white;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.stage-seed-group button:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 #project-actions {
