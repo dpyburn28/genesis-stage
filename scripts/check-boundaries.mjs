@@ -26,6 +26,8 @@ const packageRoots = [
   "packages/effect-dither",
   "packages/effect-datamosh",
   "packages/rig-orbit",
+  "packages/rig-path",
+  "packages/rig-drift",
   "packages/simulation-sand",
   "packages/panel",
   "packages/project-store",

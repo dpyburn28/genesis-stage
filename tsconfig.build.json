@@ -27,6 +27,8 @@
     { "path": "./packages/effect-dither" },
     { "path": "./packages/effect-datamosh" },
     { "path": "./packages/rig-orbit" },
+    { "path": "./packages/rig-path" },
+    { "path": "./packages/rig-drift" },
     { "path": "./packages/simulation-sand" }
   ]
 }

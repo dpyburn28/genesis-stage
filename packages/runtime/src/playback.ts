@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import type { CompositionRuntime, RuntimeCheckpoint } from "./index";
 import type { ScoreEvaluator } from "./score";
 
@@ -8,6 +9,10 @@ export class ScorePlayback {
     position: [number, number, number];
     quaternion: [number, number, number, number];
     up: [number, number, number];
+    fov?: number;
+    near?: number;
+    far?: number;
+    zoom?: number;
   };
   private readonly runtime: CompositionRuntime;
   private readonly evaluator: ScoreEvaluator;
@@ -39,6 +44,12 @@ export class ScorePlayback {
       position: runtime.camera.position.toArray(),
       quaternion: runtime.camera.quaternion.toArray(),
       up: runtime.camera.up.toArray(),
+      ...(runtime.camera instanceof THREE.PerspectiveCamera ? {
+        fov: runtime.camera.fov,
+        near: runtime.camera.near,
+        far: runtime.camera.far,
+        zoom: runtime.camera.zoom,
+      } : {}),
     };
   }
 
@@ -55,10 +66,17 @@ export class ScorePlayback {
   private reset(): void {
     this.runtime.dispose();
     this.runtime.resetRigTarget();
-    if (this.evaluator.hasRigs && !this.runtime.rigPaused) {
+    if (!this.runtime.rigPaused) {
       this.runtime.camera.position.fromArray(this.initialCamera.position);
       this.runtime.camera.quaternion.fromArray(this.initialCamera.quaternion);
       this.runtime.camera.up.fromArray(this.initialCamera.up);
+      if (this.runtime.camera instanceof THREE.PerspectiveCamera && this.initialCamera.fov !== undefined) {
+        this.runtime.camera.fov = this.initialCamera.fov;
+        this.runtime.camera.near = this.initialCamera.near ?? this.runtime.camera.near;
+        this.runtime.camera.far = this.initialCamera.far ?? this.runtime.camera.far;
+        this.runtime.camera.zoom = this.initialCamera.zoom ?? this.runtime.camera.zoom;
+        this.runtime.camera.updateProjectionMatrix();
+      }
     }
     this.setTime(0, 0);
     this.warnings = this.runtime.applyScore(this.evaluator, 0);

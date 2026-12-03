@@ -470,6 +470,133 @@ export interface CompositionEffect {
   mix?: number;
 }
 
+export interface CompositionCameraLookAt {
+  mode: "point" | "element" | "none";
+  point?: Vec3;
+  elementId?: string;
+}
+
+export interface CompositionCameraConstraints {
+  minDistance?: number;
+  maxDistance?: number;
+  minPolarAngle?: number;
+  maxPolarAngle?: number;
+  limitAzimuth?: boolean;
+  minAzimuthAngle?: number;
+  maxAzimuthAngle?: number;
+  enableDamping?: boolean;
+  dampingFactor?: number;
+  enablePan?: boolean;
+  enableZoom?: boolean;
+  enableRotate?: boolean;
+}
+
+export interface CompositionCamera {
+  position?: Vec3;
+  rotation?: Vec3;
+  lookAt?: CompositionCameraLookAt;
+  fov?: number;
+  near?: number;
+  far?: number;
+  zoom?: number;
+  constraints?: CompositionCameraConstraints;
+}
+
+export interface ResolvedCompositionCamera {
+  position: Vec3;
+  rotation: Vec3;
+  lookAt: {
+    mode: "point" | "element" | "none";
+    point: Vec3;
+    elementId: string;
+  };
+  fov: number;
+  near: number;
+  far: number;
+  zoom: number;
+  constraints: Required<CompositionCameraConstraints>;
+}
+
+export const DEFAULT_COMPOSITION_CAMERA: Readonly<ResolvedCompositionCamera> = {
+  position: [317, 450, 374],
+  rotation: [0, 0, 0],
+  lookAt: { mode: "point", point: [0, 220, 0], elementId: "" },
+  fov: 60,
+  near: 0.1,
+  far: 10000,
+  zoom: 1,
+  constraints: {
+    minDistance: 2,
+    maxDistance: 10000,
+    minPolarAngle: 0,
+    maxPolarAngle: 180,
+    limitAzimuth: false,
+    minAzimuthAngle: -180,
+    maxAzimuthAngle: 180,
+    enableDamping: true,
+    dampingFactor: 0.08,
+    enablePan: true,
+    enableZoom: true,
+    enableRotate: true,
+  },
+};
+
+export function resolveCompositionCamera(input?: CompositionCamera): ResolvedCompositionCamera {
+  return {
+    position: [...(input?.position ?? DEFAULT_COMPOSITION_CAMERA.position)] as Vec3,
+    rotation: [...(input?.rotation ?? DEFAULT_COMPOSITION_CAMERA.rotation)] as Vec3,
+    lookAt: {
+      mode: input?.lookAt?.mode ?? DEFAULT_COMPOSITION_CAMERA.lookAt.mode,
+      point: [...(input?.lookAt?.point ?? DEFAULT_COMPOSITION_CAMERA.lookAt.point)] as Vec3,
+      elementId: input?.lookAt?.elementId ?? DEFAULT_COMPOSITION_CAMERA.lookAt.elementId,
+    },
+    fov: input?.fov ?? DEFAULT_COMPOSITION_CAMERA.fov,
+    near: input?.near ?? DEFAULT_COMPOSITION_CAMERA.near,
+    far: input?.far ?? DEFAULT_COMPOSITION_CAMERA.far,
+    zoom: input?.zoom ?? DEFAULT_COMPOSITION_CAMERA.zoom,
+    constraints: {
+      ...DEFAULT_COMPOSITION_CAMERA.constraints,
+      ...input?.constraints,
+    },
+  };
+}
+
+export function compactCompositionCamera(value: ResolvedCompositionCamera): CompositionCamera | undefined {
+  const result: CompositionCamera = {};
+  if (!sameVector(value.position, DEFAULT_COMPOSITION_CAMERA.position)) {
+    result.position = [...value.position] as Vec3;
+  }
+  if (!sameVector(value.rotation, DEFAULT_COMPOSITION_CAMERA.rotation)) {
+    result.rotation = [...value.rotation] as Vec3;
+  }
+  const lookAt: Partial<CompositionCameraLookAt> = {};
+  if (value.lookAt.mode !== DEFAULT_COMPOSITION_CAMERA.lookAt.mode) {
+    lookAt.mode = value.lookAt.mode;
+  }
+  if (!sameVector(value.lookAt.point, DEFAULT_COMPOSITION_CAMERA.lookAt.point)) {
+    lookAt.point = [...value.lookAt.point] as Vec3;
+  }
+  if (value.lookAt.elementId !== DEFAULT_COMPOSITION_CAMERA.lookAt.elementId) {
+    lookAt.elementId = value.lookAt.elementId;
+  }
+  if (Object.keys(lookAt).length) {
+    result.lookAt = { mode: value.lookAt.mode, ...lookAt };
+  }
+  if (value.fov !== DEFAULT_COMPOSITION_CAMERA.fov) result.fov = value.fov;
+  if (value.near !== DEFAULT_COMPOSITION_CAMERA.near) result.near = value.near;
+  if (value.far !== DEFAULT_COMPOSITION_CAMERA.far) result.far = value.far;
+  if (value.zoom !== DEFAULT_COMPOSITION_CAMERA.zoom) result.zoom = value.zoom;
+
+  const constraints: CompositionCameraConstraints = {};
+  for (const key of Object.keys(DEFAULT_COMPOSITION_CAMERA.constraints) as Array<keyof CompositionCameraConstraints>) {
+    if (value.constraints[key] !== DEFAULT_COMPOSITION_CAMERA.constraints[key]) {
+      (constraints as Record<string, unknown>)[key] = value.constraints[key];
+    }
+  }
+  if (Object.keys(constraints).length) result.constraints = constraints;
+  return Object.keys(result).length ? result : undefined;
+}
+
 export interface CompositionFile {
   format: "composition";
   version: number;
@@ -479,6 +606,7 @@ export interface CompositionFile {
   modified?: string;
   seed: number;
   stage: { size: [number, number]; fps: number; background: string };
+  camera?: CompositionCamera;
   elements: CompositionElement[];
   effects?: CompositionEffect[];
   rigs?: Array<{ id: string; definition: string; preset?: string; params?: Record<string, unknown> }>;

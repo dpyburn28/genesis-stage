@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import {
+  compactCompositionCamera,
   compactElementTransform,
   createSeededRandom,
+  DEFAULT_COMPOSITION_CAMERA,
   defineBundle,
   IDENTITY_ELEMENT_TRANSFORM,
   migrateFile,
+  resolveCompositionCamera,
   resolveElementTransform,
   resolveParams,
   resolveSeed,
@@ -57,6 +60,26 @@ describe("contract helpers", () => {
       rotation: [0, 90, 0],
       scale: [1, 1, 1],
     })).toEqual({ position: [4, 0, -2], rotation: [0, 90, 0] });
+  });
+
+  it("resolves and compacts composition camera config without sharing default arrays", () => {
+    const resolved = resolveCompositionCamera();
+    expect(resolved).toEqual(DEFAULT_COMPOSITION_CAMERA);
+    expect(compactCompositionCamera(resolved)).toBeUndefined();
+
+    resolved.position[0] = 100;
+    expect(resolveCompositionCamera().position).toEqual(DEFAULT_COMPOSITION_CAMERA.position);
+
+    const custom = resolveCompositionCamera({
+      fov: 45,
+      lookAt: { mode: "element", elementId: "tree-1" },
+      constraints: { minDistance: 10 },
+    });
+    expect(compactCompositionCamera(custom)).toEqual({
+      fov: 45,
+      lookAt: { mode: "element", elementId: "tree-1" },
+      constraints: { minDistance: 10 },
+    });
   });
 
   it("combines composition and element seeds deterministically", () => {

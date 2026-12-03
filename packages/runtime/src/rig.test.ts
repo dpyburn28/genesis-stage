@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { defineGenerator, defineRig, type CompositionFile, type ScoreFile, type VariationFile } from "@gen-stage/contract";
 import { orbitRig } from "@gen-stage/rig-orbit";
+import { pathRig } from "@gen-stage/rig-path";
+import { driftRig } from "@gen-stage/rig-drift";
 import { CompositionRuntime, DefinitionRegistry, ScoreEvaluator, ScorePlayback } from "./index";
 
 function setup() {
@@ -141,6 +143,83 @@ describe("camera rigs", () => {
     expect(camera.position.x).toBeCloseTo(10);
     expect(camera.position.y).toBeCloseTo(25);
     expect(camera.position.z).toBeCloseTo(40);
+    runtime.dispose();
+  });
+
+  it("animates stageCamera targets in scores and restores initial lens/pose on backward seek", async () => {
+    const { registry, camera, runtime, composition } = setup();
+    composition.rigs = [];
+    camera.fov = 60;
+    camera.position.set(0, 10, 20);
+    const score: ScoreFile = {
+      format: "score", version: 1, id: "cam-score", base: { composition: "base" },
+      duration: 2,
+      tracks: [
+        { target: "stageCamera.fov", keys: [[0, 60, "linear"], [2, 30, "linear"]] },
+        { target: "stageCamera.position.x", keys: [[0, 0, "linear"], [2, 40, "linear"]] },
+        { target: "stageCamera.lookAt.y", keys: [[0, 0, "linear"], [2, 10, "linear"]] },
+      ],
+      cues: [],
+    };
+    const player = new ScorePlayback(runtime, new ScoreEvaluator({
+      score, composition, registry, context: runtime.ctx,
+    }));
+    await player.seek(1);
+    expect(camera.fov).toBeCloseTo(45);
+    expect(camera.position.x).toBeCloseTo(20);
+    expect(runtime.scoreCameraTarget).toEqual([0, 5, 0]);
+
+    await player.seek(0);
+    expect(camera.fov).toBeCloseTo(60);
+    expect(camera.position.x).toBeCloseTo(0);
+    expect(runtime.scoreCameraTarget).toEqual([0, 0, 0]);
+    player.dispose();
+    runtime.dispose();
+  });
+
+  it("runs pathRig and driftRig deterministically and supports setCameraTarget", () => {
+    const registry = new DefinitionRegistry();
+    registry.register(pathRig);
+    registry.register(driftRig);
+    const camera = new THREE.PerspectiveCamera();
+    const runtime = new CompositionRuntime(registry, new THREE.Scene(), camera, null);
+
+    runtime.load({
+      format: "composition", version: 1, id: "path-comp", title: "Path", seed: 1,
+      stage: { size: [10, 10], fps: 10, background: "#000000" },
+      elements: [],
+      rigs: [{
+        id: "path",
+        definition: "rig.path",
+        params: {
+          startX: 0, startY: 0, startZ: 10,
+          midX: 10, midY: 0, midZ: 10,
+          endX: 20, endY: 0, endZ: 10,
+          targetX: 0, targetY: 0, targetZ: 0,
+          duration: 2, loop: false, ease: false,
+        },
+      }],
+    });
+    runtime.clock.set(1);
+    runtime.update();
+    expect(camera.position.x).toBeCloseTo(10);
+    expect(runtime.setCameraRigTarget([5, 6, 7])).toBe(true);
+    expect(runtime.cameraRigTarget).toEqual([5, 6, 7]);
+
+    runtime.load({
+      format: "composition", version: 1, id: "drift-comp", title: "Drift", seed: 1,
+      stage: { size: [10, 10], fps: 10, background: "#000000" },
+      elements: [],
+      rigs: [{ id: "drift", definition: "rig.drift", params: { baseX: 10, baseY: 20, baseZ: 30, amplitude: 2, frequency: 0.5, seed: 7 } }],
+    });
+    runtime.clock.set(1.25);
+    runtime.update();
+    const first = camera.position.toArray();
+    runtime.clock.set(1.25);
+    runtime.update();
+    expect(camera.position.toArray()).toEqual(first);
+    expect(runtime.setCameraRigTarget([1, 2, 3])).toBe(true);
+    expect(runtime.cameraRigTarget).toEqual([1, 2, 3]);
     runtime.dispose();
   });
 });

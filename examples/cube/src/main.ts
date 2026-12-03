@@ -19,13 +19,25 @@ import { sproutPatch } from "@gen-stage/generator-sprout-patch";
 import { dither } from "@gen-stage/effect-dither";
 import { datamosh } from "@gen-stage/effect-datamosh";
 import { orbitRig } from "@gen-stage/rig-orbit";
+import { pathRig } from "@gen-stage/rig-path";
+import { driftRig } from "@gen-stage/rig-drift";
 import { sand } from "@gen-stage/simulation-sand";
 import { renderCameraControls, renderPanel } from "@gen-stage/panel";
 import type { CameraConstraints, CameraLookAtMode, CameraState } from "@gen-stage/panel";
 import { createProjectStore } from "./desktop-store";
 import type { Recorder, RecorderOutput } from "@gen-stage/runtime";
-import { assertScoreFile, compactElementTransform, resolveElementTransform, resolveParams, resolveVariation } from "@gen-stage/contract";
+import {
+  assertScoreFile,
+  compactCompositionCamera,
+  compactElementTransform,
+  DEFAULT_COMPOSITION_CAMERA,
+  resolveCompositionCamera,
+  resolveElementTransform,
+  resolveParams,
+  resolveVariation,
+} from "@gen-stage/contract";
 import type {
+  CompositionCamera,
   CompositionFile,
   OfflineTakeFile,
   Preset,
@@ -92,7 +104,8 @@ const saveCompositionButton = requireElement(document.querySelector<HTMLButtonEl
 const saveCompositionAsButton = requireElement(document.querySelector<HTMLButtonElement>("#save-composition-as"), "#save-composition-as");
 const addElementButton = requireElement(document.querySelector<HTMLButtonElement>("#add-element"), "#add-element");
 const addEffectButton = requireElement(document.querySelector<HTMLButtonElement>("#add-effect"), "#add-effect");
-const addOrbitRigButton = requireElement(document.querySelector<HTMLButtonElement>("#add-orbit-rig"), "#add-orbit-rig");
+const addRigDefinitionSelect = requireElement(document.querySelector<HTMLSelectElement>("#add-rig-definition"), "#add-rig-definition");
+const addRigButton = requireElement(document.querySelector<HTMLButtonElement>("#add-rig"), "#add-rig");
 const resumeCameraRigButton = requireElement(document.querySelector<HTMLButtonElement>("#resume-camera-rig"), "#resume-camera-rig");
 const createVariationButton = requireElement(document.querySelector<HTMLButtonElement>("#create-variation"), "#create-variation");
 const saveVariationButton = requireElement(document.querySelector<HTMLButtonElement>("#save-variation"), "#save-variation");
@@ -126,6 +139,8 @@ registry.register(dither);
 registry.register(datamosh);
 registry.register(lfoModulator);
 registry.register(orbitRig);
+registry.register(pathRig);
+registry.register(driftRig);
 registry.register(sand);
 const stage = new Stage(canvas, [1920, 1080]);
 stage.scene.background = new Color("#111827");
@@ -401,6 +416,9 @@ function setDemoCamera(sceneId: keyof typeof demoSceneFiles): void {
     "guide-trial": { position: new Vector3(7, 6, 9), target: new Vector3(0, 0.3, 0), fov: 60 },
   };
   const view = views[sceneId];
+  defaultCameraView.position.copy(view.position);
+  defaultCameraView.target.copy(view.target);
+  defaultCameraView.fov = view.fov;
   stage.camera.fov = view.fov;
   stage.camera.position.copy(view.position);
   stage.camera.updateProjectionMatrix();
@@ -426,6 +444,11 @@ let minAzimuthDeg = -180;
 let maxAzimuthDeg = 180;
 const cameraEuler = new Euler(0, 0, 0, "YXZ");
 const cameraForward = new Vector3();
+const defaultCameraView = {
+  position: initialCameraPosition.clone(),
+  target: initialCameraTarget.clone(),
+  fov: initialCameraFov,
+};
 
 function readCameraState(): CameraState {
   cameraEuler.setFromQuaternion(stage.camera.quaternion, "YXZ");
@@ -520,6 +543,7 @@ const cameraPanelController = renderCameraControls(cameraPanel, {
       cameraControls.update();
     }
     syncCameraPanel();
+    persistCameraToComposition();
   },
   onRotationChange(rotation) {
     pauseCameraRig();
@@ -534,6 +558,7 @@ const cameraPanelController = renderCameraControls(cameraPanel, {
     cameraForward.set(0, 0, -1).applyQuaternion(stage.camera.quaternion);
     cameraControls.target.copy(stage.camera.position).addScaledVector(cameraForward, distance);
     syncCameraPanel();
+    persistCameraToComposition();
   },
   onLookAtModeChange(mode) {
     cameraLookAtMode = mode;
@@ -549,6 +574,7 @@ const cameraPanelController = renderCameraControls(cameraPanel, {
       cameraControls.update();
     }
     syncCameraPanel();
+    persistCameraToComposition();
   },
   onLookAtPointChange(point) {
     cameraLookAtMode = "point";
@@ -558,6 +584,7 @@ const cameraPanelController = renderCameraControls(cameraPanel, {
     cameraControls.target.set(point[0], point[1], point[2]);
     if (!rigConfigured() || runtime.rigPaused) cameraControls.update();
     syncCameraPanel();
+    persistCameraToComposition();
   },
   onLookAtElementChange(elementId) {
     cameraLookAtElementId = elementId;
@@ -565,6 +592,7 @@ const cameraPanelController = renderCameraControls(cameraPanel, {
     applyLookAtElementTarget();
     if (!rigConfigured() || runtime.rigPaused) cameraControls.update();
     syncCameraPanel();
+    persistCameraToComposition();
   },
   onSettingsChange(changed) {
     if (changed.fov !== undefined && changed.fov > 0 && changed.fov < 180) {
@@ -581,12 +609,70 @@ const cameraPanelController = renderCameraControls(cameraPanel, {
     }
     stage.camera.updateProjectionMatrix();
     syncCameraPanel();
+    persistCameraToComposition();
   },
   onConstraintsChange(changed) {
     applyCameraConstraints(changed);
     syncCameraPanel();
+    persistCameraToComposition();
   },
 });
+
+function applyCompositionCamera(camConfig: CompositionCamera): void {
+  const resolved = resolveCompositionCamera(camConfig);
+  stage.camera.fov = resolved.fov;
+  stage.camera.near = resolved.near;
+  stage.camera.far = resolved.far;
+  stage.camera.zoom = resolved.zoom;
+  stage.camera.position.set(...resolved.position);
+  stage.camera.updateProjectionMatrix();
+
+  cameraLookAtMode = resolved.lookAt.mode;
+  cameraLookAtElementId = resolved.lookAt.elementId;
+  cameraControls.target.set(...resolved.lookAt.point);
+
+  applyCameraConstraints(resolved.constraints);
+
+  if (resolved.lookAt.mode === "none") {
+    stage.camera.rotation.set(
+      MathUtils.degToRad(resolved.rotation[0]),
+      MathUtils.degToRad(resolved.rotation[1]),
+      MathUtils.degToRad(resolved.rotation[2]),
+      "YXZ",
+    );
+  } else {
+    if (resolved.lookAt.mode === "element") applyLookAtElementTarget();
+    cameraControls.update();
+  }
+  cameraControls.saveState();
+}
+
+function persistCameraToComposition(): void {
+  if (!baseComposition || activeVariation || scorePlayer || scoreBusy) return;
+  const state = readCameraState();
+  const compacted = compactCompositionCamera({
+    position: state.position,
+    rotation: state.rotation,
+    lookAt: {
+      mode: state.lookAtMode,
+      point: state.lookAtPoint,
+      elementId: state.lookAtElementId,
+    },
+    fov: state.settings.fov,
+    near: state.settings.near,
+    far: state.settings.far,
+    zoom: state.settings.zoom,
+    constraints: state.constraints,
+  });
+  if (compacted) {
+    baseComposition.camera = compacted;
+    composition.camera = structuredClone(compacted);
+  } else {
+    delete baseComposition.camera;
+    delete composition.camera;
+  }
+  scheduleCompositionSave();
+}
 
 function syncCameraPanel(): void {
   cameraPanelController.sync(readCameraState());
@@ -613,6 +699,9 @@ cameraControls.addEventListener("start", () => {
   pauseCameraRig();
   if (cameraLookAtMode === "none") cameraLookAtMode = "point";
 });
+cameraControls.addEventListener("end", () => {
+  persistCameraToComposition();
+});
 resumeCameraRigButton.addEventListener("click", () => {
   const damping = cameraControls.enableDamping;
   cameraControls.enableDamping = false;
@@ -632,11 +721,28 @@ resumeCameraRigButton.addEventListener("click", () => {
 
 resetCameraButton.addEventListener("click", () => {
   pauseCameraRig();
-  cameraLookAtMode = "point";
-  cameraControls.reset();
-  stage.camera.far = initialCameraFar;
+  runtime.resetRigTarget();
+  const defaults = DEFAULT_COMPOSITION_CAMERA;
+  cameraLookAtMode = defaults.lookAt.mode;
+  cameraLookAtElementId = defaults.lookAt.elementId;
+  stage.camera.fov = defaultCameraView.fov;
+  stage.camera.near = defaults.near;
+  stage.camera.far = defaults.far;
+  stage.camera.zoom = defaults.zoom;
+  stage.camera.position.copy(defaultCameraView.position);
+  stage.camera.up.set(0, 1, 0);
   stage.camera.updateProjectionMatrix();
+
+  cameraControls.target.copy(defaultCameraView.target);
+  applyCameraConstraints(defaults.constraints);
+  const damping = cameraControls.enableDamping;
+  cameraControls.enableDamping = false;
+  cameraControls.update();
+  cameraControls.saveState();
+  cameraControls.enableDamping = damping;
+
   syncCameraPanel();
+  persistCameraToComposition();
 });
 frameSceneButton.addEventListener("click", () => {
   pauseCameraRig();
@@ -1121,6 +1227,7 @@ function applyBaseComposition(next: CompositionFile, path?: string): boolean {
   lastCompositionJson = JSON.stringify(baseComposition);
   compositionSelect.value = baseComposition.id;
   variationSelect.value = "";
+  if (candidate.camera) applyCompositionCamera(candidate.camera);
   rebuildPanel();
   updateStudioControls();
   status(`Loaded ${baseComposition.title}${runtime.deterministic ? "" : " — contains live-only, non-deterministic effects."}`);
@@ -1154,7 +1261,8 @@ function updateStudioControls(): void {
   addElementButton.disabled = !editingBase;
   addEffectDefinitionSelect.disabled = !editingBase;
   addEffectButton.disabled = !editingBase;
-  addOrbitRigButton.disabled = !editingBase || Boolean(baseComposition.rigs?.length);
+  addRigDefinitionSelect.disabled = !editingBase || Boolean(baseComposition.rigs?.length);
+  addRigButton.disabled = !editingBase || Boolean(baseComposition.rigs?.length);
   addDefinitionSelect.title = editingBase
     ? "Choose an element definition to add to the base composition"
     : "Switch to Base composition before adding elements";
@@ -1844,7 +1952,8 @@ async function loadDemoScene(sceneId: keyof typeof demoSceneFiles): Promise<void
   const next = await response.json() as CompositionFile;
   if (applyBaseComposition(next, projectOpen ? `compositions/${next.id}.json` : "")) {
     if (projectOpen) await refreshCompositionChoices(next.id);
-    setDemoCamera(sceneId);
+    if (!next.camera) setDemoCamera(sceneId);
+    syncCameraPanel();
   }
 }
 
@@ -1962,6 +2071,12 @@ function initializeElementDefinitions(): void {
     option.value = definition.id;
     option.textContent = `${definition.id} · ${definition.title}`;
     addEffectDefinitionSelect.append(option);
+  }
+  for (const definition of [orbitRig, pathRig, driftRig]) {
+    const option = document.createElement("option");
+    option.value = definition.id;
+    option.textContent = `${definition.id} · ${definition.title}`;
+    addRigDefinitionSelect.append(option);
   }
 }
 
@@ -2284,7 +2399,9 @@ async function main(): Promise<void> {
       runtime.update();
     }
     if (rigConfigured() && !runtime.rigPaused) syncRigTarget();
-    else if (cameraLookAtMode !== "none") cameraControls.update();
+    else if (scorePlayer && runtime.scoreCameraTarget) {
+      cameraControls.target.set(...runtime.scoreCameraTarget);
+    } else if (cameraLookAtMode !== "none") cameraControls.update();
     syncCameraPanel();
   }, () => { if (!offlineAbort) runtime.render(); });
 
@@ -2317,10 +2434,15 @@ async function main(): Promise<void> {
       draft.effects.push({ id: createElementId(definition.id), definition: definition.id });
     });
   });
-  addOrbitRigButton.addEventListener("click", () => {
+  addRigButton.addEventListener("click", () => {
+    const definition = registry.get(addRigDefinitionSelect.value);
+    if (!definition || "members" in definition || definition.role !== "rig") {
+      status("Choose a camera rig to add");
+      return;
+    }
     editBaseComposition((draft) => {
       draft.rigs ??= [];
-      draft.rigs.push({ id: createElementId(orbitRig.id), definition: orbitRig.id });
+      draft.rigs.push({ id: createElementId(definition.id), definition: definition.id });
     });
   });
   createVariationButton.addEventListener("click", () => void createVariation());

@@ -1,5 +1,5 @@
 import type { CompositionFile, ParamDescriptor, Schema, ScoreCue, ScoreFile, ScoreInterpolation } from "@gen-stage/contract";
-import type { DefinitionRegistry } from "@gen-stage/runtime";
+import { STAGE_CAMERA_TARGETS, type DefinitionRegistry } from "@gen-stage/runtime";
 
 type NumericDescriptor = Extract<ParamDescriptor, { type: "number" | "integer" | "seed" }>;
 export interface ScoreEntry {
@@ -22,7 +22,7 @@ export function scoreEntries(composition: CompositionFile): ScoreEntry[] {
 
 export function scoreTargets(composition: CompositionFile, registry: DefinitionRegistry): ScoreTarget[] {
   const bindings = new Set((composition.bindings ?? []).map((binding) => binding.target));
-  return scoreEntries(composition).flatMap(({ id, definition }) => {
+  const elementTargets = scoreEntries(composition).flatMap(({ id, definition }) => {
     const schema = registry.require(definition).schema as Schema;
     return Object.entries(schema).flatMap(([key, descriptor]) => {
       const path = `${id}.${key}`;
@@ -31,6 +31,10 @@ export function scoreTargets(composition: CompositionFile, registry: DefinitionR
       return [{ path, descriptor }];
     });
   });
+  const cameraTargets = Object.entries(STAGE_CAMERA_TARGETS)
+    .filter(([path]) => !bindings.has(path))
+    .map(([path, descriptor]) => ({ path, descriptor }));
+  return [...elementTargets, ...cameraTargets];
 }
 
 interface EditorOptions {

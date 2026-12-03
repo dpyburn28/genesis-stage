@@ -1,6 +1,7 @@
 import {
   assertScoreFile,
   defineModulator,
+  resolveCompositionCamera,
   resolveParams,
   resolveVariation,
   type CompositionFile,
@@ -34,6 +35,21 @@ export const lfoModulator = defineModulator<{ rate: number; phase: number }>({
 });
 
 type NumericDescriptor = Extract<ParamDescriptor, { type: "number" | "integer" | "seed" }>;
+
+export const STAGE_CAMERA_TARGETS: Readonly<Record<string, NumericDescriptor>> = {
+  "stageCamera.fov": { type: "number", default: 60, min: 1, max: 179, effect: "uniform" },
+  "stageCamera.near": { type: "number", default: 0.1, min: 0.001, max: 10000, effect: "uniform" },
+  "stageCamera.far": { type: "number", default: 10000, min: 1, max: 1000000, effect: "uniform" },
+  "stageCamera.zoom": { type: "number", default: 1, min: 0.01, max: 100, effect: "uniform" },
+  "stageCamera.position.x": { type: "number", default: 0, effect: "uniform" },
+  "stageCamera.position.y": { type: "number", default: 0, effect: "uniform" },
+  "stageCamera.position.z": { type: "number", default: 0, effect: "uniform" },
+  "stageCamera.lookAt.x": { type: "number", default: 0, effect: "uniform" },
+  "stageCamera.lookAt.y": { type: "number", default: 0, effect: "uniform" },
+  "stageCamera.lookAt.z": { type: "number", default: 0, effect: "uniform" },
+};
+
+const STAGE_CAMERA_ENTRY_ID = "__stageCamera__";
 type Entry = { id: string; definition: string; params?: Record<string, unknown> };
 type Driver = {
   target: string;
@@ -177,6 +193,12 @@ export class ScoreEvaluator {
     }
     const driverTargets = new Set<string>();
     const targetFor = (path: string) => {
+      const cameraDescriptor = STAGE_CAMERA_TARGETS[path];
+      if (cameraDescriptor) {
+        if (driverTargets.has(path)) throw new Error(`Multiple drivers for "${path}"`);
+        driverTargets.add(path);
+        return { entryId: STAGE_CAMERA_ENTRY_ID, parameter: path.slice("stageCamera.".length), descriptor: cameraDescriptor };
+      }
       const separator = path.lastIndexOf(".");
       const entryId = path.slice(0, separator);
       const parameter = path.slice(separator + 1);
@@ -273,9 +295,33 @@ export class ScoreEvaluator {
     }, (definition) => this.registry.get(definition)?.schema as Schema | undefined);
     const targets = new Map(entries(resolved.composition).map((entry) => [entry.id, entry]));
     for (const driver of this.drivers) {
+      const evaluated = numericValue(driver.value(t), driver.descriptor, driver.target);
+      if (driver.entryId === STAGE_CAMERA_ENTRY_ID) {
+        const camera = (resolved.composition.camera ??= {});
+        if (driver.parameter === "fov" || driver.parameter === "near" || driver.parameter === "far" || driver.parameter === "zoom") {
+          camera[driver.parameter] = evaluated;
+        } else if (driver.parameter.startsWith("position.")) {
+          const axis = driver.parameter.slice("position.".length);
+          const pos = camera.position ?? [...resolveCompositionCamera(camera).position];
+          if (axis === "x") pos[0] = evaluated;
+          else if (axis === "y") pos[1] = evaluated;
+          else if (axis === "z") pos[2] = evaluated;
+          camera.position = pos;
+        } else if (driver.parameter.startsWith("lookAt.")) {
+          const axis = driver.parameter.slice("lookAt.".length);
+          const resolvedCamera = resolveCompositionCamera(camera);
+          const lookAt = (camera.lookAt ??= { mode: resolvedCamera.lookAt.mode });
+          const point = lookAt.point ?? [...resolvedCamera.lookAt.point];
+          if (axis === "x") point[0] = evaluated;
+          else if (axis === "y") point[1] = evaluated;
+          else if (axis === "z") point[2] = evaluated;
+          lookAt.point = point;
+        }
+        continue;
+      }
       const entry = targets.get(driver.entryId);
       if (entry) {
-        entry.params = { ...entry.params, [driver.parameter]: numericValue(driver.value(t), driver.descriptor, driver.target) };
+        entry.params = { ...entry.params, [driver.parameter]: evaluated };
       }
     }
     return resolved;

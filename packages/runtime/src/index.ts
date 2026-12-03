@@ -37,7 +37,7 @@ import { RuntimeResourceTracker } from "./resources";
 
 export type { Recorder, RecorderOutput } from "./recorder";
 export { encodeSilentWebM, type OfflineVideoOptions, type OfflineVideoTarget } from "./encode-silent-webm";
-export { ScoreEvaluator, lfoModulator } from "./score";
+export { ScoreEvaluator, STAGE_CAMERA_TARGETS, lfoModulator } from "./score";
 export { ScorePlayback } from "./playback";
 export { recordScore } from "./record-score";
 
@@ -272,6 +272,7 @@ export class CompositionRuntime {
   private readonly effects: LoadedEffect[] = [];
   private readonly rigs: LoadedRig[] = [];
   private lastCameraRigTarget?: [number, number, number];
+  private lastScoreCameraTarget?: [number, number, number];
   rigPaused = false;
   private effectStack?: EffectStack;
   private scoreState?: { evaluator: ScoreEvaluator; composition: CompositionFile; presets: string };
@@ -539,7 +540,14 @@ export class CompositionRuntime {
     return this.lastCameraRigTarget;
   }
 
-  resetRigTarget(): void { this.lastCameraRigTarget = undefined; }
+  get scoreCameraTarget(): [number, number, number] | undefined {
+    return this.lastScoreCameraTarget;
+  }
+
+  resetRigTarget(): void {
+    this.lastCameraRigTarget = undefined;
+    this.lastScoreCameraTarget = undefined;
+  }
 
   setCameraRigTarget(target: [number, number, number]): boolean {
     let handled = false;
@@ -595,6 +603,7 @@ export class CompositionRuntime {
     const previous = this.scoreState;
     const structural = (value: CompositionFile) => {
       const copy = structuredClone(value);
+      delete copy.camera;
       for (const element of copy.elements) {
         delete element.params;
         for (const layer of element.layers ?? []) delete layer.params;
@@ -719,8 +728,33 @@ export class CompositionRuntime {
         if (changed) this.setRigParams(rig.id, changed);
       }
     }
+    this.applyScoreCamera(composition);
     this.scoreState = { evaluator, composition: structuredClone(composition), presets: presetKey };
     return warnings;
+  }
+
+  private applyScoreCamera(composition: CompositionFile): void {
+    const camConfig = composition.camera;
+    this.lastScoreCameraTarget = undefined;
+    if (!camConfig) return;
+    if (this.camera instanceof THREE.PerspectiveCamera) {
+      let projectionChanged = false;
+      if (camConfig.fov !== undefined) { this.camera.fov = camConfig.fov; projectionChanged = true; }
+      if (camConfig.near !== undefined) { this.camera.near = camConfig.near; projectionChanged = true; }
+      if (camConfig.far !== undefined) { this.camera.far = camConfig.far; projectionChanged = true; }
+      if (camConfig.zoom !== undefined) { this.camera.zoom = camConfig.zoom; projectionChanged = true; }
+      if (projectionChanged) this.camera.updateProjectionMatrix();
+    }
+    if (!this.rigPaused && !this.rigs.length) {
+      if (camConfig.position) {
+        this.camera.position.set(camConfig.position[0], camConfig.position[1], camConfig.position[2]);
+      }
+      if (camConfig.lookAt?.mode !== "none" && camConfig.lookAt?.point) {
+        const point = camConfig.lookAt.point;
+        this.camera.lookAt(point[0], point[1], point[2]);
+        this.lastScoreCameraTarget = [point[0], point[1], point[2]];
+      }
+    }
   }
 
   setElementParams(id: string, changed: Record<string, unknown>): void {
