@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {
   CONTRACT_API_VERSION,
   createSeededRandom,
+  resolveElementTransform,
   resolveParams,
   resolveSeed,
   type BundleDefinition,
@@ -11,6 +12,8 @@ import {
   type Context,
   type EffectDefinition,
   type EffectInstance,
+  type ElementTransform,
+  type ElementTransformInput,
   type FieldInstance,
   type Fields,
   type GeneratorInstance,
@@ -233,6 +236,8 @@ interface LoadedElement {
       | SimulationInstance<Record<string, unknown>>;
   }>;
   roots: THREE.Object3D[];
+  transform: ElementTransform;
+  container?: THREE.Group;
   presets: Preset[];
 }
 
@@ -372,6 +377,7 @@ export class CompositionRuntime {
           resolvedSeed,
           element.layers ?? [],
           presets,
+          element.transform,
         );
       }
       for (const effect of effectConfigs) this.createEffect(effect, presets);
@@ -525,11 +531,48 @@ export class CompositionRuntime {
     }
   }
 
+  get hasRig(): boolean {
+    return this.rigs.length > 0;
+  }
+
   get cameraRigTarget(): [number, number, number] | undefined {
     return this.lastCameraRigTarget;
   }
 
   resetRigTarget(): void { this.lastCameraRigTarget = undefined; }
+
+  setCameraRigTarget(target: [number, number, number]): boolean {
+    let handled = false;
+    for (const rig of this.rigs) {
+      if (rig.instance.setCameraTarget) {
+        rig.instance.setCameraTarget(target);
+        this.lastCameraRigTarget = rig.instance.cameraTarget?.() ?? [...target];
+        handled = true;
+      }
+    }
+    return handled;
+  }
+
+  getRenderableElementIds(): string[] {
+    const ids: string[] = [];
+    for (const [id, element] of this.loaded) {
+      if (element.container && element.roots.length > 0) ids.push(id);
+    }
+    return ids;
+  }
+
+  getElementWorldCenter(id: string): [number, number, number] | undefined {
+    const element = this.loaded.get(id);
+    if (!element?.container) return undefined;
+    element.container.updateWorldMatrix(true, true);
+    const bounds = new THREE.Box3().setFromObject(element.container);
+    if (!bounds.isEmpty()) {
+      const center = bounds.getCenter(new THREE.Vector3());
+      return [center.x, center.y, center.z];
+    }
+    const position = element.container.getWorldPosition(new THREE.Vector3());
+    return [position.x, position.y, position.z];
+  }
 
   setRigParams(id: string, changed: Record<string, unknown>): void {
     this.scoreState = undefined;
@@ -700,6 +743,14 @@ export class CompositionRuntime {
     this.rebuildElement(element);
   }
 
+  setElementTransform(id: string, changed: ElementTransformInput): void {
+    this.scoreState = undefined;
+    const element = this.loaded.get(id);
+    if (!element) throw new Error(`No loaded element: ${id}`);
+    element.transform = resolveElementTransform({ ...element.transform, ...changed });
+    this.applyElementTransform(element);
+  }
+
   setLayerParams(id: string, changed: Record<string, unknown>): void {
     this.scoreState = undefined;
     for (const element of this.loaded.values()) {
@@ -735,7 +786,8 @@ export class CompositionRuntime {
     for (const element of this.loaded.values()) {
       for (const layer of [...element.layers].reverse()) layer.instance.dispose();
       for (const member of [...element.members].reverse()) member.instance.dispose();
-      for (const root of element.roots) this.scene.remove(root);
+      for (const root of element.roots) root.removeFromParent();
+      if (element.container) this.scene.remove(element.container);
     }
     this.loaded.clear();
     this.fields.clear();
@@ -829,6 +881,7 @@ export class CompositionRuntime {
     resolvedSeed: number,
     layerConfigs: CompositionLayer[],
     presets: Preset[],
+    transformInput?: ElementTransformInput,
   ): void {
     const loaded: LoadedElement = {
       id,
@@ -839,6 +892,7 @@ export class CompositionRuntime {
       layers: [],
       members: [],
       roots: [],
+      transform: resolveElementTransform(transformInput),
       presets,
     };
 
@@ -855,13 +909,11 @@ export class CompositionRuntime {
       });
       const instance = definition.create(data, this.ctx, params);
       loaded.members.push({ kind: "generator", definition, instance });
-      this.scene.add(instance.root as THREE.Object3D);
-      loaded.roots.push(instance.root as THREE.Object3D);
+      this.addElementRoot(loaded, instance.root as THREE.Object3D);
     } else if (definition.role === "simulation") {
       const instance = definition.create(this.ctx, params, resolvedSeed);
       loaded.members.push({ kind: "simulation", definition, instance });
-      this.scene.add(instance.root as THREE.Object3D);
-      loaded.roots.push(instance.root as THREE.Object3D);
+      this.addElementRoot(loaded, instance.root as THREE.Object3D);
     }
     this.createLayers(loaded);
     this.loaded.set(id, loaded);
@@ -887,16 +939,14 @@ export class CompositionRuntime {
         });
         const instance = member.create(data, this.ctx, params);
         loaded.members.push({ kind: "generator", definition: member, instance });
-        this.scene.add(instance.root as THREE.Object3D);
-        loaded.roots.push(instance.root as THREE.Object3D);
+        this.addElementRoot(loaded, instance.root as THREE.Object3D);
       }
     }
     for (const member of bundle.members) {
       if (member.role === "simulation") {
         const instance = member.create(this.ctx, params, loaded.resolvedSeed);
         loaded.members.push({ kind: "simulation", definition: member, instance });
-        this.scene.add(instance.root as THREE.Object3D);
-        loaded.roots.push(instance.root as THREE.Object3D);
+        this.addElementRoot(loaded, instance.root as THREE.Object3D);
       }
     }
   }
@@ -905,11 +955,43 @@ export class CompositionRuntime {
     for (const layer of [...element.layers].reverse()) layer.instance.dispose();
     element.layers.length = 0;
     for (const member of [...element.members].reverse()) member.instance.dispose();
-    for (const root of element.roots) this.scene.remove(root);
+    element.container?.clear();
     element.members.length = 0;
     element.roots.length = 0;
     this.createElementContent(element);
     this.createLayers(element);
+  }
+
+  private ensureElementContainer(element: LoadedElement): THREE.Group {
+    if (!element.container) {
+      const container = new THREE.Group();
+      container.name = element.id;
+      container.userData.elementId = element.id;
+      container.userData.definition = element.definition.id;
+      this.scene.add(container);
+      element.container = container;
+      this.applyElementTransform(element);
+    }
+    return element.container;
+  }
+
+  private addElementRoot(element: LoadedElement, root: THREE.Object3D): void {
+    this.ensureElementContainer(element).add(root);
+    element.roots.push(root);
+  }
+
+  private applyElementTransform(element: LoadedElement): void {
+    const container = element.container;
+    if (!container) return;
+    const { position, rotation, scale } = element.transform;
+    container.position.set(position[0], position[1], position[2]);
+    container.rotation.set(
+      THREE.MathUtils.degToRad(rotation[0]),
+      THREE.MathUtils.degToRad(rotation[1]),
+      THREE.MathUtils.degToRad(rotation[2]),
+    );
+    container.scale.set(scale[0], scale[1], scale[2]);
+    container.updateMatrix();
   }
 
   private createLayers(element: LoadedElement): void {
@@ -977,13 +1059,11 @@ export class CompositionRuntime {
       });
       const instance = element.definition.create(data, this.ctx, element.params);
       element.members.push({ kind: "generator", definition: element.definition, instance });
-      this.scene.add(instance.root as THREE.Object3D);
-      element.roots.push(instance.root as THREE.Object3D);
+      this.addElementRoot(element, instance.root as THREE.Object3D);
     } else if (element.definition.role === "simulation") {
       const instance = element.definition.create(this.ctx, element.params, element.resolvedSeed);
       element.members.push({ kind: "simulation", definition: element.definition, instance });
-      this.scene.add(instance.root as THREE.Object3D);
-      element.roots.push(instance.root as THREE.Object3D);
+      this.addElementRoot(element, instance.root as THREE.Object3D);
     }
   }
 }

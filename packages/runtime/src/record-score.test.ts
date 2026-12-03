@@ -49,6 +49,10 @@ function setup() {
   return { registry, runtime, scene, composition, score, target };
 }
 
+function itemRoot(scene: THREE.Scene): THREE.Object3D | undefined {
+  return scene.getObjectByName("item")?.children[0];
+}
+
 describe("offline score recording", () => {
   it("restarts and renders every fixed-step score frame before committing", async () => {
     probe.frames = 0;
@@ -59,7 +63,7 @@ describe("offline score recording", () => {
     const positions: number[] = [];
     await recordScore({
       canvas: { width: 1920, height: 1080 } as HTMLCanvasElement, player, target,
-      render() { times.push(runtime.clock.t); positions.push(scene.children[0].position.x); },
+      render() { times.push(runtime.clock.t); positions.push(itemRoot(scene)!.position.x); },
     });
     expect(probe.frames).toBe(1800);
     expect(times[0]).toBe(0);
@@ -82,7 +86,7 @@ describe("offline score recording", () => {
       const positions: Array<number | null> = [];
       await recordScore({
         canvas: { width: 1920, height: 1080 } as HTMLCanvasElement, player, target,
-        render() { positions.push(scene.children[0]?.position.x ?? null); },
+        render() { positions.push(itemRoot(scene)?.position.x ?? null); },
       });
 
       return positions;
@@ -91,7 +95,7 @@ describe("offline score recording", () => {
     expect(await capture()).toEqual(first);
     for (const frame of [0, 1, 122, 181, 300, 1799]) {
       await player.seek(frame / 60);
-      expect(scene.children[0]?.position.x ?? null).toBe(first[frame]);
+      expect(itemRoot(scene)?.position.x ?? null).toBe(first[frame]);
     }
     player.dispose();
     runtime.dispose();

@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import {
+  compactElementTransform,
   createSeededRandom,
   defineBundle,
+  IDENTITY_ELEMENT_TRANSFORM,
   migrateFile,
+  resolveElementTransform,
   resolveParams,
   resolveSeed,
   resolveVariation,
@@ -31,6 +34,29 @@ describe("contract helpers", () => {
       enabled: { type: "boolean", default: true, effect: "uniform" },
       seed: { type: "seed", default: 9, effect: "regenerate" },
     })).toEqual({ enabled: true, seed: 9 });
+  });
+
+  it("resolves element transforms without sharing identity arrays", () => {
+    const identity = resolveElementTransform();
+    expect(identity).toEqual(IDENTITY_ELEMENT_TRANSFORM);
+    expect(identity.position).not.toBe(IDENTITY_ELEMENT_TRANSFORM.position);
+
+    identity.position[0] = 5;
+    expect(resolveElementTransform().position).toEqual([0, 0, 0]);
+    expect(resolveElementTransform({ position: [1, 2, 3], scale: [2, 2, 2] })).toEqual({
+      position: [1, 2, 3],
+      rotation: [0, 0, 0],
+      scale: [2, 2, 2],
+    });
+  });
+
+  it("compacts element transforms to non-default components", () => {
+    expect(compactElementTransform(resolveElementTransform())).toBeUndefined();
+    expect(compactElementTransform({
+      position: [4, 0, -2],
+      rotation: [0, 90, 0],
+      scale: [1, 1, 1],
+    })).toEqual({ position: [4, 0, -2], rotation: [0, 90, 0] });
   });
 
   it("combines composition and element seeds deterministically", () => {

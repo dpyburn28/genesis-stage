@@ -64,6 +64,12 @@ A composition element references the bundle id (`"definition": "sun"`). The runt
 
 A bundle is not a new role. It is a packaging decision for a package that genuinely needs more than one role to make one element useful.
 
+## Element transform
+
+Every composition element may carry a generic `transform` with `position`, `rotation` (Euler XYZ, degrees) and `scale`. It is runtime-owned: it is not part of a generator's schema, presets or parameter targets, and a definition cannot declare or override it. The runtime places each renderable element's roots under one container group and applies the transform there, so changing a transform does not regenerate the element.
+
+The transform affects rendered roots only. It does not transform sampled fields or world-space placement inside a generator; authors should not assume that moving a terrain-dependent element keeps it conformed to the ground. Variation overrides and score automation of element transforms are planned extensions with `<id>.transform.<component>` target paths.
+
 ## Audio source foundation
 
 `AudioSource` is a separate, device-independent PCM interface; it is not yet a registered definition role. It exposes a fixed positive sample rate and channel count, whether its output is deterministic, asynchronous `readFrames(startFrame, frameCount)`, and `dispose()`. Frame positions and counts are non-negative safe integers on the source's sample timeline. Reads return one `Float32Array` per channel, each with exactly `frameCount` normalized samples, padding with silence outside the source's content. Invalid requests and unavailable data must fail explicitly. Deterministic sources must return the same samples for the same frame range and inputs regardless of read or seek order. A non-deterministic live source must not be treated as reproducible offline input.

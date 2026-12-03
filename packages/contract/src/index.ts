@@ -234,6 +234,7 @@ export interface RigInstance<P> {
   update?(dt: number, ctx: Context): void;
   setParams?(changed: Partial<P>): void;
   cameraTarget?(): [number, number, number];
+  setCameraTarget?(target: [number, number, number]): void;
   dispose(): void;
 }
 
@@ -401,12 +402,63 @@ export interface CompositionLayer {
   params?: Record<string, unknown>;
 }
 
+export type Vec3 = [number, number, number];
+
+/** Editable element transform. Rotation is Euler XYZ in degrees. */
+export interface ElementTransformInput {
+  position?: Vec3;
+  rotation?: Vec3;
+  scale?: Vec3;
+}
+
+/** Resolved element transform with every component present. */
+export interface ElementTransform {
+  position: Vec3;
+  rotation: Vec3;
+  scale: Vec3;
+}
+
+export const IDENTITY_ELEMENT_TRANSFORM: Readonly<ElementTransform> = {
+  position: [0, 0, 0],
+  rotation: [0, 0, 0],
+  scale: [1, 1, 1],
+};
+
+export function resolveElementTransform(input?: ElementTransformInput): ElementTransform {
+  return {
+    position: [...(input?.position ?? IDENTITY_ELEMENT_TRANSFORM.position)] as Vec3,
+    rotation: [...(input?.rotation ?? IDENTITY_ELEMENT_TRANSFORM.rotation)] as Vec3,
+    scale: [...(input?.scale ?? IDENTITY_ELEMENT_TRANSFORM.scale)] as Vec3,
+  };
+}
+
+/** Serialize only the components that differ from the identity transform. */
+export function compactElementTransform(value: ElementTransform): ElementTransformInput | undefined {
+  const result: ElementTransformInput = {};
+  if (!sameVector(value.position, IDENTITY_ELEMENT_TRANSFORM.position)) {
+    result.position = [...value.position] as Vec3;
+  }
+  if (!sameVector(value.rotation, IDENTITY_ELEMENT_TRANSFORM.rotation)) {
+    result.rotation = [...value.rotation] as Vec3;
+  }
+  if (!sameVector(value.scale, IDENTITY_ELEMENT_TRANSFORM.scale)) {
+    result.scale = [...value.scale] as Vec3;
+  }
+  return Object.keys(result).length ? result : undefined;
+}
+
+function sameVector(a: readonly number[], b: readonly number[]): boolean {
+  return a.length === b.length && a.every((value, index) => value === b[index]);
+}
+
 export interface CompositionElement {
   id: string;
   definition: string;
   preset?: string;
   params?: Record<string, unknown>;
   layers?: CompositionLayer[];
+  /** Generic runtime-owned placement, separate from definition parameters. */
+  transform?: ElementTransformInput;
 }
 
 export interface CompositionEffect {

@@ -266,6 +266,116 @@ body {
   border: 1px solid #334155;
 }
 
+#controls .generic-controls {
+  margin: 6px 0;
+  padding: 4px 6px 6px;
+}
+
+#controls .generic-controls legend {
+  padding: 0 4px;
+  color: #94a3b8;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+#controls .generic-axis-heading {
+  display: block;
+  margin-top: 4px;
+  color: #cbd5e1;
+  font-size: 11px;
+}
+
+#controls .generic-axis-row {
+  display: flex;
+  gap: 4px;
+}
+
+#controls .generic-axis {
+  flex: 1;
+  gap: 2px;
+  font-size: 10px;
+}
+
+#controls .generic-axis input {
+  width: 100%;
+  min-width: 0;
+}
+
+#controls .generic-scale-lock {
+  margin: 2px 0 4px;
+  font-size: 11px;
+}
+
+#scene-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#controls input[type="number"],
+#controls select {
+  padding: 2px 4px;
+  border: 1px solid #475569;
+  border-radius: 4px;
+  background: #1e293b;
+  color: white;
+  font: inherit;
+  font-size: 11px;
+}
+
+#controls input[type="number"] {
+  width: 72px;
+}
+
+#controls .generic-axis input[type="number"] {
+  width: 100%;
+}
+
+.camera-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.camera-rig-badge {
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  background: #1d4ed8;
+  color: #eff6ff;
+}
+
+.camera-rig-badge[data-state="paused"] {
+  background: #92400e;
+  color: #fef3c7;
+}
+
+.camera-subsection {
+  margin-top: 6px;
+  border: 1px solid #334155;
+  border-radius: 4px;
+  padding: 4px 6px;
+}
+
+.camera-subsection summary {
+  cursor: pointer;
+  font-size: 11px;
+  color: #cbd5e1;
+  user-select: none;
+}
+
+.camera-subsection[open] summary {
+  margin-bottom: 4px;
+}
+
+.camera-subsection label {
+  margin: 3px 0;
+}
+
 #project-actions {
   position: fixed;
   left: 16px;

@@ -55,7 +55,8 @@ Only the values that differ from schema defaults need to be stored. Effect, shad
     { "id": "grass", "definition": "grass",      "preset": "windswept",
       "params": { "count": 200000 },
       "layers": [{ "id": "frost", "definition": "layer.frost", "params": { "amount": 0.2 } }] },
-    { "id": "oak",   "definition": "tree",       "preset": "oak-old" }
+    { "id": "oak",   "definition": "tree",       "preset": "oak-old",
+      "transform": { "position": [120, 0, -40], "rotation": [0, 35, 0], "scale": [1.2, 1.2, 1.2] } }
   ],
   "effects": [ { "id": "bloom", "definition": "effect.bloom", "params": { "intensity": 0.4 } } ],
   "rigs": [ { "id": "orbit", "definition": "rig.orbit", "params": { "speed": 0.02 } } ],
@@ -67,6 +68,10 @@ Only the values that differ from schema defaults need to be stored. Effect, shad
 ```
 
 Every targetable entry carries an `id` that is unique within the composition: elements (including fields placed as elements), effects, rigs and layers. Ids are the targets used by variations, bindings and scores. A target is `<id>.<param>`; `.enabled` and `.preset` are reserved keys that toggle an entry or swap its preset and are not parameters.
+
+An element may also carry a generic `transform`, separate from its definition parameters and presets. It contains optional `position`, `rotation` and `scale` vectors (`[x, y, z]`). Position and scale default to `[0, 0, 0]` and `[1, 1, 1]`; rotation is Euler XYZ in degrees and defaults to `[0, 0, 0]`. Only non-default components need to be stored, and applying a preset never changes the transform. The runtime applies the transform to the element's rendered roots, not to its field sampling. Moving or scaling a terrain-dependent generator can therefore place it away from the ground, and moving a field-providing element such as `terrain` or `sun` does not move the field other elements sample.
+
+Transforms are base-composition values in the current version. Variation overrides and score automation of transform components are a planned extension; their target paths will use names such as `<id>.transform.position`.
 
 Effects can also specify `enabled` and a whole-effect `mix` between 0 and 1 (default 1). Their order in the array is their rendering order.
 

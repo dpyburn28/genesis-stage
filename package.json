@@ -7,7 +7,7 @@
     "packages/*"
   ],
   "scripts": {
-    "build:types": "tsc -b tsconfig.build.json",
+    "build:types": "tsc -b tsconfig.build.json --verbose --pretty",
     "build:desktop-assets": "vite build --config examples/cube/vite.config.ts",
     "build": "npm run build:types && npm run build:desktop-assets",
     "desktop:prepare": "npm run build:types && node scripts/prepare-desktop.mjs",

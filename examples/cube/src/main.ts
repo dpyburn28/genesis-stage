@@ -20,10 +20,11 @@ import { dither } from "@gen-stage/effect-dither";
 import { datamosh } from "@gen-stage/effect-datamosh";
 import { orbitRig } from "@gen-stage/rig-orbit";
 import { sand } from "@gen-stage/simulation-sand";
-import { renderPanel } from "@gen-stage/panel";
+import { renderCameraControls, renderPanel } from "@gen-stage/panel";
+import type { CameraConstraints, CameraLookAtMode, CameraState } from "@gen-stage/panel";
 import { createProjectStore } from "./desktop-store";
 import type { Recorder, RecorderOutput } from "@gen-stage/runtime";
-import { assertScoreFile, resolveParams, resolveVariation } from "@gen-stage/contract";
+import { assertScoreFile, compactElementTransform, resolveElementTransform, resolveParams, resolveVariation } from "@gen-stage/contract";
 import type {
   CompositionFile,
   OfflineTakeFile,
@@ -35,7 +36,7 @@ import type {
   TakeFile,
   VariationFile,
 } from "@gen-stage/contract";
-import { Box3, Color, MathUtils, REVISION, Sphere, Vector3, type Object3D } from "three";
+import { Box3, Color, Euler, MathUtils, REVISION, Sphere, Vector3, type Object3D } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { LIVE_RECORDING_MIME, LiveCanvasRecorder } from "./live-recorder";
 import { colorGain, feedbackTrail } from "./effects";
@@ -50,6 +51,8 @@ function requireElement<T extends Element>(element: T | null, selector: string):
 
 const canvas = requireElement(document.querySelector<HTMLCanvasElement>("#stage"), "#stage");
 const controls = requireElement(document.querySelector<HTMLFormElement>("#controls"), "#controls");
+const cameraPanel = requireElement(document.querySelector<HTMLElement>("#camera-panel"), "#camera-panel");
+const sceneControls = requireElement(document.querySelector<HTMLElement>("#scene-controls"), "#scene-controls");
 const cameraToolbar = requireElement(document.querySelector<HTMLElement>("#camera-controls"), "#camera-controls");
 const studioToolbar = requireElement(document.querySelector<HTMLElement>("#studio-toolbar"), "#studio-toolbar");
 const demoSceneSelect = requireElement(document.querySelector<HTMLSelectElement>("#demo-scene"), "#demo-scene");
@@ -214,6 +217,7 @@ let openingScoreProject = false;
 let offlineAbort: AbortController | undefined;
 let offlineFinalizing = false;
 const scoreDisabledControls = new Map<HTMLButtonElement | HTMLSelectElement, boolean>();
+const elementScaleLocks = new Map<string, boolean>();
 const demoSceneFiles = {
   m5: "/composition.json",
   "dynamic-sky": "/dynamic-sky-composition.json",
@@ -331,6 +335,19 @@ function scheduleVariationSave(): void {
   }, 250);
 }
 
+function isStageBackground(object: Object3D): boolean {
+  let background = object.userData.stageBackground === true;
+  object.traverse((child) => {
+    if (child.userData.stageBackground === true) background = true;
+  });
+  return background;
+}
+
+function frameableSceneObjects(): Object3D[] {
+  return stage.scene.children.filter((child) =>
+    child.userData.definition !== "sun" && !isStageBackground(child));
+}
+
 function frameObjects(objects: Object3D[]): void {
   const bounds = new Box3();
   for (const object of objects) {
@@ -402,14 +419,200 @@ function syncRigTarget(): void {
   else if (scorePlayer && scoreInitialTarget) cameraControls.target.copy(scoreInitialTarget);
 }
 
+let cameraLookAtMode: CameraLookAtMode = "point";
+let cameraLookAtElementId = "";
+let limitAzimuth = false;
+let minAzimuthDeg = -180;
+let maxAzimuthDeg = 180;
+const cameraEuler = new Euler(0, 0, 0, "YXZ");
+const cameraForward = new Vector3();
+
+function readCameraState(): CameraState {
+  cameraEuler.setFromQuaternion(stage.camera.quaternion, "YXZ");
+  const target = runtime.cameraRigTarget;
+  return {
+    position: [stage.camera.position.x, stage.camera.position.y, stage.camera.position.z],
+    rotation: [
+      MathUtils.radToDeg(cameraEuler.x),
+      MathUtils.radToDeg(cameraEuler.y),
+      MathUtils.radToDeg(cameraEuler.z),
+    ],
+    lookAtMode: cameraLookAtMode,
+    lookAtPoint: target ? [...target] : [cameraControls.target.x, cameraControls.target.y, cameraControls.target.z],
+    lookAtElementId: cameraLookAtElementId,
+    settings: {
+      fov: stage.camera.fov,
+      near: stage.camera.near,
+      far: stage.camera.far,
+      zoom: stage.camera.zoom,
+    },
+    constraints: {
+      minDistance: cameraControls.minDistance,
+      maxDistance: cameraControls.maxDistance,
+      minPolarAngle: MathUtils.radToDeg(cameraControls.minPolarAngle),
+      maxPolarAngle: MathUtils.radToDeg(cameraControls.maxPolarAngle),
+      limitAzimuth,
+      minAzimuthAngle: minAzimuthDeg,
+      maxAzimuthAngle: maxAzimuthDeg,
+      enableDamping: cameraControls.enableDamping,
+      dampingFactor: cameraControls.dampingFactor,
+      enablePan: cameraControls.enablePan,
+      enableZoom: cameraControls.enableZoom,
+      enableRotate: cameraControls.enableRotate,
+    },
+  };
+}
+
+function applyCameraConstraints(changed: Partial<CameraConstraints>): void {
+  if (changed.minDistance !== undefined && changed.minDistance >= 0) {
+    cameraControls.minDistance = Math.min(changed.minDistance, cameraControls.maxDistance);
+  }
+  if (changed.maxDistance !== undefined && changed.maxDistance > 0) {
+    cameraControls.maxDistance = Math.max(changed.maxDistance, cameraControls.minDistance);
+  }
+  if (changed.minPolarAngle !== undefined) {
+    const clamped = MathUtils.clamp(changed.minPolarAngle, 0, 180);
+    cameraControls.minPolarAngle = Math.min(MathUtils.degToRad(clamped), cameraControls.maxPolarAngle);
+  }
+  if (changed.maxPolarAngle !== undefined) {
+    const clamped = MathUtils.clamp(changed.maxPolarAngle, 0, 180);
+    cameraControls.maxPolarAngle = Math.max(MathUtils.degToRad(clamped), cameraControls.minPolarAngle);
+  }
+  if (changed.limitAzimuth !== undefined) limitAzimuth = changed.limitAzimuth;
+  if (changed.minAzimuthAngle !== undefined) minAzimuthDeg = MathUtils.clamp(changed.minAzimuthAngle, -180, 180);
+  if (changed.maxAzimuthAngle !== undefined) maxAzimuthDeg = MathUtils.clamp(changed.maxAzimuthAngle, -180, 180);
+  if (minAzimuthDeg > maxAzimuthDeg) {
+    if (changed.minAzimuthAngle !== undefined) maxAzimuthDeg = minAzimuthDeg;
+    else minAzimuthDeg = maxAzimuthDeg;
+  }
+  cameraControls.minAzimuthAngle = limitAzimuth ? MathUtils.degToRad(minAzimuthDeg) : -Infinity;
+  cameraControls.maxAzimuthAngle = limitAzimuth ? MathUtils.degToRad(maxAzimuthDeg) : Infinity;
+  if (changed.enableDamping !== undefined) cameraControls.enableDamping = changed.enableDamping;
+  if (changed.dampingFactor !== undefined && changed.dampingFactor > 0) {
+    cameraControls.dampingFactor = MathUtils.clamp(changed.dampingFactor, 0.01, 1);
+  }
+  if (changed.enablePan !== undefined) cameraControls.enablePan = changed.enablePan;
+  if (changed.enableZoom !== undefined) cameraControls.enableZoom = changed.enableZoom;
+  if (changed.enableRotate !== undefined) cameraControls.enableRotate = changed.enableRotate;
+  if (cameraLookAtMode !== "none" && (!rigConfigured() || runtime.rigPaused)) {
+    cameraControls.update();
+  }
+}
+
+function applyLookAtElementTarget(): void {
+  if (cameraLookAtMode !== "element" || !cameraLookAtElementId) return;
+  const center = runtime.getElementWorldCenter(cameraLookAtElementId);
+  if (!center) return;
+  if (rigConfigured() && !runtime.rigPaused) {
+    runtime.setCameraRigTarget(center);
+  } else {
+    cameraControls.target.set(center[0], center[1], center[2]);
+  }
+}
+
+const cameraPanelController = renderCameraControls(cameraPanel, {
+  initial: readCameraState(),
+  onPositionChange(position) {
+    pauseCameraRig();
+    stage.camera.position.set(position[0], position[1], position[2]);
+    if (cameraLookAtMode !== "none") {
+      stage.camera.lookAt(cameraControls.target);
+      cameraControls.update();
+    }
+    syncCameraPanel();
+  },
+  onRotationChange(rotation) {
+    pauseCameraRig();
+    cameraLookAtMode = "none";
+    stage.camera.rotation.set(
+      MathUtils.degToRad(rotation[0]),
+      MathUtils.degToRad(rotation[1]),
+      MathUtils.degToRad(rotation[2]),
+      "YXZ",
+    );
+    const distance = Math.max(1, stage.camera.position.distanceTo(cameraControls.target));
+    cameraForward.set(0, 0, -1).applyQuaternion(stage.camera.quaternion);
+    cameraControls.target.copy(stage.camera.position).addScaledVector(cameraForward, distance);
+    syncCameraPanel();
+  },
+  onLookAtModeChange(mode) {
+    cameraLookAtMode = mode;
+    if (mode === "none") {
+      pauseCameraRig();
+    } else if (mode === "element") {
+      if (!cameraLookAtElementId) {
+        cameraLookAtElementId = runtime.getRenderableElementIds()[0] ?? "";
+      }
+      applyLookAtElementTarget();
+      if (!rigConfigured() || runtime.rigPaused) cameraControls.update();
+    } else if (!rigConfigured() || runtime.rigPaused) {
+      cameraControls.update();
+    }
+    syncCameraPanel();
+  },
+  onLookAtPointChange(point) {
+    cameraLookAtMode = "point";
+    if (rigConfigured() && !runtime.rigPaused) {
+      if (!runtime.setCameraRigTarget(point)) pauseCameraRig();
+    }
+    cameraControls.target.set(point[0], point[1], point[2]);
+    if (!rigConfigured() || runtime.rigPaused) cameraControls.update();
+    syncCameraPanel();
+  },
+  onLookAtElementChange(elementId) {
+    cameraLookAtElementId = elementId;
+    cameraLookAtMode = "element";
+    applyLookAtElementTarget();
+    if (!rigConfigured() || runtime.rigPaused) cameraControls.update();
+    syncCameraPanel();
+  },
+  onSettingsChange(changed) {
+    if (changed.fov !== undefined && changed.fov > 0 && changed.fov < 180) {
+      stage.camera.fov = changed.fov;
+    }
+    if (changed.near !== undefined && changed.near > 0 && changed.near < stage.camera.far) {
+      stage.camera.near = changed.near;
+    }
+    if (changed.far !== undefined && changed.far > stage.camera.near) {
+      stage.camera.far = changed.far;
+    }
+    if (changed.zoom !== undefined && changed.zoom > 0) {
+      stage.camera.zoom = changed.zoom;
+    }
+    stage.camera.updateProjectionMatrix();
+    syncCameraPanel();
+  },
+  onConstraintsChange(changed) {
+    applyCameraConstraints(changed);
+    syncCameraPanel();
+  },
+});
+
+function syncCameraPanel(): void {
+  cameraPanelController.sync(readCameraState());
+  cameraPanelController.setRigStatus(rigConfigured(), runtime.rigPaused);
+}
+
+function refreshCameraElements(): void {
+  const ids = runtime.getRenderableElementIds();
+  cameraPanelController.setElements(ids.map((id) => ({ id, label: id })));
+  if (!cameraLookAtElementId || !ids.includes(cameraLookAtElementId)) {
+    cameraLookAtElementId = ids[0] ?? "";
+  }
+}
+
 function pauseCameraRig(): void {
   if (!rigConfigured() || runtime.rigPaused) return;
   runtime.rigPaused = true;
   updateScoreControls();
+  syncCameraPanel();
   status("Camera rig paused by manual control. Resume it from the camera toolbar.");
 }
 
-cameraControls.addEventListener("start", pauseCameraRig);
+cameraControls.addEventListener("start", () => {
+  pauseCameraRig();
+  if (cameraLookAtMode === "none") cameraLookAtMode = "point";
+});
 resumeCameraRigButton.addEventListener("click", () => {
   const damping = cameraControls.enableDamping;
   cameraControls.enableDamping = false;
@@ -418,22 +621,28 @@ resumeCameraRigButton.addEventListener("click", () => {
   runtime.rigPaused = false;
   if (scorePlayer) void seekScore(scorePlayer.currentTime);
   else {
+    applyLookAtElementTarget();
     runtime.updateRig();
     syncRigTarget();
   }
   updateScoreControls();
+  syncCameraPanel();
   status("Camera rig resumed.");
 });
 
 resetCameraButton.addEventListener("click", () => {
   pauseCameraRig();
+  cameraLookAtMode = "point";
   cameraControls.reset();
   stage.camera.far = initialCameraFar;
   stage.camera.updateProjectionMatrix();
+  syncCameraPanel();
 });
 frameSceneButton.addEventListener("click", () => {
   pauseCameraRig();
-  frameObjects(stage.scene.children.filter((child) => child.name !== "Sun"));
+  cameraLookAtMode = "point";
+  frameObjects(frameableSceneObjects());
+  syncCameraPanel();
 });
 frameTreeButton.addEventListener("click", () => {
   const treeObject = stage.scene.getObjectByName("Tree");
@@ -442,7 +651,9 @@ frameTreeButton.addEventListener("click", () => {
     return;
   }
   pauseCameraRig();
+  cameraLookAtMode = "point";
   frameObject(treeObject);
+  syncCameraPanel();
 });
 
 function resolveDefinitionParams(
@@ -458,6 +669,13 @@ function resolveDefinitionParams(
     preset: preset?.params,
     element: elementParams,
   });
+}
+
+function hasRenderableRoot(definition: RegisteredDefinition): boolean {
+  if ("members" in definition) {
+    return definition.members.some((member) => member.role === "generator" || member.role === "simulation");
+  }
+  return definition.role === "generator" || definition.role === "simulation";
 }
 
 function makeButton(label: string, action: () => void, title?: string): HTMLButtonElement {
@@ -571,7 +789,7 @@ function editBaseComposition(edit: (draft: CompositionFile) => void): void {
 }
 
 function rebuildPanel(): void {
-  controls.replaceChildren();
+  sceneControls.replaceChildren();
   for (const baseElement of baseComposition.elements) {
     const element = composition.elements.find((candidate) => candidate.id === baseElement.id);
     const enabled = Boolean(element);
@@ -579,7 +797,7 @@ function rebuildPanel(): void {
     const elementPanel = document.createElement("section");
     elementPanel.className = "control-panel";
     elementPanel.dataset.elementId = baseElement.id;
-    controls.append(elementPanel);
+    sceneControls.append(elementPanel);
 
     if (!enabled) {
       const heading = document.createElement("h3");
@@ -597,11 +815,41 @@ function rebuildPanel(): void {
     }
 
     const params = resolveDefinitionParams(definition, element.preset, element.params);
+    const resolvedTransform = resolveElementTransform(element.transform);
+    const scaleLocked = elementScaleLocks.get(element.id)
+      ?? (resolvedTransform.scale[0] === resolvedTransform.scale[1]
+        && resolvedTransform.scale[1] === resolvedTransform.scale[2]);
     renderPanel(elementPanel, {
       id: element.id,
       title: `${element.id} · ${definition.title}`,
       schema: definition.schema as Schema,
       params,
+      generic: hasRenderableRoot(definition) ? {
+        transform: {
+          value: resolvedTransform,
+          disabled: Boolean(activeVariation),
+          scaleLocked,
+          onScaleLockChange: (locked) => {
+            elementScaleLocks.set(element.id, locked);
+          },
+          onChange: (transform) => {
+            if (activeVariation) {
+              status("Switch to the base composition to edit element transforms");
+              return;
+            }
+            runtime.setElementTransform(element.id, transform);
+            const compact = compactElementTransform(transform);
+            if (compact) element.transform = compact;
+            else delete element.transform;
+            const baseTarget = baseComposition.elements.find((candidate) => candidate.id === element.id);
+            if (baseTarget) {
+              if (compact) baseTarget.transform = structuredClone(compact);
+              else delete baseTarget.transform;
+            }
+            scheduleCompositionSave();
+          },
+        },
+      } : undefined,
       presets: [
         ...(definition.presets ?? []).filter((preset) =>
           !projectGrassPresets.some((saved) => saved.target.definition === definition.id && saved.id === preset.id)),
@@ -757,7 +1005,7 @@ function rebuildPanel(): void {
     const panel = document.createElement("section");
     panel.className = "control-panel";
     panel.dataset.effectId = baseEffect.id;
-    controls.append(panel);
+    sceneControls.append(panel);
     if (!enabled || !effect || !definition || "members" in definition || definition.role !== "effect") {
       const heading = document.createElement("h3");
       heading.textContent = `${baseEffect.id} · disabled`;
@@ -792,7 +1040,7 @@ function rebuildPanel(): void {
     const panel = document.createElement("section");
     panel.className = "control-panel";
     panel.dataset.rigId = baseRig.id;
-    controls.append(panel);
+    sceneControls.append(panel);
     if (!rig || !definition || "members" in definition || definition.role !== "rig") {
       const heading = document.createElement("h3");
       heading.textContent = `${baseRig.id} · disabled`;
@@ -828,6 +1076,8 @@ function rebuildPanel(): void {
   }
   frameTreeButton.hidden = !stage.scene.getObjectByName("Tree");
   saveGrassPresetButton.hidden = !composition.elements.some((element) => element.definition === "grass");
+  refreshCameraElements();
+  syncCameraPanel();
 }
 
 function loadEffectiveComposition(next: CompositionFile): boolean {
@@ -865,6 +1115,7 @@ function applyBaseComposition(next: CompositionFile, path?: string): boolean {
   stage.scene.background = new Color(candidate.stage.background);
   baseComposition = structuredClone(candidate);
   activeVariation = undefined;
+  elementScaleLocks.clear();
   variationPath = "";
   compositionPath = path ?? (projectOpen ? `compositions/${candidate.id}.json` : "");
   lastCompositionJson = JSON.stringify(baseComposition);
@@ -2028,11 +2279,13 @@ async function main(): Promise<void> {
         }
       }
     } else if (!scoreBusy) {
+      if (cameraLookAtMode === "element") applyLookAtElementTarget();
       runtime.clock.advance(clock.dt);
       runtime.update();
     }
     if (rigConfigured() && !runtime.rigPaused) syncRigTarget();
-    else cameraControls.update();
+    else if (cameraLookAtMode !== "none") cameraControls.update();
+    syncCameraPanel();
   }, () => { if (!offlineAbort) runtime.render(); });
 
   openProjectButton.addEventListener("click", () => void openProject());

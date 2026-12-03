@@ -73,7 +73,7 @@ describe("M1 runtime", () => {
     const composition = compositionWith("host");
     composition.effects = [{ id: "effect", definition: "effect.test" }];
     expect(() => runtime.load(composition)).toThrow("Missing definition: effect.test");
-    expect(scene.children).toContain(root);
+    expect(scene.getObjectByName("element")?.children).toContain(root);
     runtime.dispose();
   });
 
@@ -346,7 +346,7 @@ describe("M1 runtime", () => {
 
     runtime.load(composition);
 
-    const host = scene.children[0] as THREE.Mesh;
+    const host = scene.getObjectByName("element")?.children[0] as THREE.Mesh;
     expect((host.material as THREE.MeshBasicMaterial).customProgramCacheKey()).toContain(
       "basic-layer",
     );
@@ -422,6 +422,53 @@ describe("M1 runtime", () => {
 
     runtime.dispose();
     expect(events.slice(-2)).toEqual(["generator:dispose", "field:dispose"]);
+    expect(scene.children).toHaveLength(0);
+  });
+
+  it("applies generic element transforms without rebuilding and preserves them through rebuild", () => {
+    const registry = new DefinitionRegistry();
+    let created = 0;
+    registry.register(defineGenerator<{ amount: number }, null>({
+      id: "transform-host",
+      apiVersion: 1,
+      title: "Transform host",
+      version: "0.1.0",
+      role: "generator",
+      schema: { amount: { type: "number", default: 1, effect: "regenerate" } },
+      generate: () => null,
+      create: () => {
+        created += 1;
+        return { root: new THREE.Object3D(), setParams() {}, dispose() {} };
+      },
+    }));
+    const composition = compositionWith("transform-host");
+    composition.elements[0].transform = {
+      position: [4, 5, 6],
+      rotation: [0, 90, 0],
+      scale: [2, 2, 2],
+    };
+    const scene = new THREE.Scene();
+    const runtime = new CompositionRuntime(registry, scene, new THREE.Camera(), null);
+
+    runtime.load(composition);
+    const container = scene.getObjectByName("element") as THREE.Group;
+    expect(container).toBeDefined();
+    expect(container.position.toArray()).toEqual([4, 5, 6]);
+    expect(container.rotation.y).toBeCloseTo(Math.PI / 2, 12);
+    expect(container.scale.toArray()).toEqual([2, 2, 2]);
+    expect(created).toBe(1);
+
+    runtime.setElementTransform("element", { position: [1, 2, 3] });
+    expect(container.position.toArray()).toEqual([1, 2, 3]);
+    expect(container.rotation.y).toBeCloseTo(Math.PI / 2, 12);
+    expect(created).toBe(1);
+
+    runtime.setElementParams("element", { amount: 2 });
+    expect(created).toBe(2);
+    expect(scene.getObjectByName("element")).toBe(container);
+    expect(container.position.toArray()).toEqual([1, 2, 3]);
+
+    runtime.dispose();
     expect(scene.children).toHaveLength(0);
   });
 });

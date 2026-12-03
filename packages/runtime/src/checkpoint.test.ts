@@ -47,20 +47,26 @@ function setup(withUnknownState = false, duration = 12) {
   return { registry, runtime, scene, player, create };
 }
 
+function simRoot(scene: THREE.Scene): THREE.Object3D {
+  const container = scene.getObjectByName("sim");
+  if (!container?.children[0]) throw new Error("Missing simulation root");
+  return container.children[0];
+}
+
 describe("score checkpoints", () => {
   it("restores a checkpoint and preserves simulation state through unrelated cue reloads", async () => {
     const { runtime, scene, player } = setup();
     const restore = vi.spyOn(runtime, "restoreCheckpoint");
     await player.seek(0);
     while (!player.advanceTo(9, 20)) {}
-    expect(scene.children[0].position.x).toBeCloseTo(9, 10);
+    expect(simRoot(scene).position.x).toBeCloseTo(9, 10);
     await player.seek(5.1);
     expect(restore).toHaveBeenCalledOnce();
-    expect(scene.children[0].position.x).toBeCloseTo(5.1, 10);
+    expect(simRoot(scene).position.x).toBeCloseTo(5.1, 10);
     await player.seek(9);
-    expect(scene.children[0].position.x).toBeCloseTo(9, 10);
+    expect(simRoot(scene).position.x).toBeCloseTo(9, 10);
     await player.seek(5.35);
-    expect(scene.children[0].position.x).toBeCloseTo(5.35, 10);
+    expect(simRoot(scene).position.x).toBeCloseTo(5.35, 10);
     player.dispose();
     runtime.dispose();
   });
@@ -72,7 +78,7 @@ describe("score checkpoints", () => {
     await player.seek(8);
     expect(restore).not.toHaveBeenCalled();
     expect(create.mock.calls.length).toBeGreaterThan(2);
-    expect(scene.children[0].position.x).toBeCloseTo(8, 10);
+    expect(simRoot(scene).position.x).toBeCloseTo(8, 10);
     player.dispose();
     runtime.dispose();
   });
@@ -83,7 +89,7 @@ describe("score checkpoints", () => {
     const restore = vi.spyOn(runtime, "restoreCheckpoint");
     await player.seek(5);
     expect(restore).not.toHaveBeenCalled();
-    expect(scene.children[0].position.x).toBeCloseTo(5, 10);
+    expect(simRoot(scene).position.x).toBeCloseTo(5, 10);
     await player.seek(165);
     expect(restore).toHaveBeenCalledOnce();
     registry.register(defineGenerator({
@@ -94,7 +100,7 @@ describe("score checkpoints", () => {
     restore.mockClear();
     await player.seek(160);
     expect(restore).not.toHaveBeenCalled();
-    expect(scene.children[0].position.x).toBeCloseTo(160, 9);
+    expect(simRoot(scene).position.x).toBeCloseTo(160, 9);
     player.dispose();
     runtime.dispose();
   });

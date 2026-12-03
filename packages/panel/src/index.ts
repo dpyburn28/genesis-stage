@@ -1,4 +1,18 @@
 import type { ParamDescriptor, Schema } from "@gen-stage/contract";
+import { renderGenericControls, type GenericControls } from "./transform";
+
+export { renderGenericControls, renderTransformControls } from "./transform";
+export type { GenericControls, TransformControl } from "./transform";
+export { renderCameraControls } from "./camera";
+export type {
+  CameraConstraints,
+  CameraControlsController,
+  CameraControlsOptions,
+  CameraElementOption,
+  CameraLookAtMode,
+  CameraSettings,
+  CameraState,
+} from "./camera";
 
 export interface PanelEntry {
   id: string;
@@ -6,6 +20,7 @@ export interface PanelEntry {
   schema: Schema;
   params: Record<string, unknown>;
   presets?: Array<{ id: string; title: string; params: Record<string, unknown> }>;
+  generic?: GenericControls;
   onChange: (changed: Record<string, unknown>) => void;
   onPreset?: (preset: { id: string; title: string; params: Record<string, unknown> }) => void;
 }
@@ -134,6 +149,8 @@ export function renderPanel(container: HTMLElement, entry: PanelEntry): void {
   const heading = document.createElement("h3");
   heading.textContent = entry.title;
   container.append(heading);
+
+  if (entry.generic) renderGenericControls(container, entry.generic);
 
   if (entry.presets?.length) {
     const presetLabel = addLabel(container, "Preset");

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { defineRig, type CompositionFile, type ScoreFile, type VariationFile } from "@gen-stage/contract";
+import { defineGenerator, defineRig, type CompositionFile, type ScoreFile, type VariationFile } from "@gen-stage/contract";
 import { orbitRig } from "@gen-stage/rig-orbit";
 import { CompositionRuntime, DefinitionRegistry, ScoreEvaluator, ScorePlayback } from "./index";
 
@@ -105,6 +105,42 @@ describe("camera rigs", () => {
     await player.seek(2);
     expect(camera.position.x).toBeCloseTo(15 * Math.sin(0.4 * Math.PI));
     player.dispose();
+    runtime.dispose();
+  });
+
+  it("supports updating orbit rig target and resolving renderable element centers", () => {
+    const { registry, camera, runtime, composition } = setup();
+    registry.register(defineGenerator<Record<string, never>, null>({
+      id: "box",
+      apiVersion: 1,
+      title: "Box",
+      version: "1.0.0",
+      role: "generator",
+      schema: {},
+      generate: () => null,
+      create: () => ({
+        root: new THREE.Mesh(new THREE.BoxGeometry(2, 4, 6)),
+        setParams() {},
+        dispose() {},
+      }),
+    }));
+    composition.elements = [{ id: "my-box", definition: "box", transform: { position: [10, 20, 30] } }];
+    runtime.load(composition);
+
+    expect(runtime.hasRig).toBe(true);
+    expect(runtime.getRenderableElementIds()).toEqual(["my-box"]);
+    expect(runtime.getElementWorldCenter("my-box")).toEqual([10, 20, 30]);
+    expect(runtime.getElementWorldCenter("missing")).toBeUndefined();
+
+    const center = runtime.getElementWorldCenter("my-box")!;
+    expect(runtime.setCameraRigTarget(center)).toBe(true);
+    expect(runtime.cameraRigTarget).toEqual([10, 20, 30]);
+
+    runtime.clock.set(0);
+    runtime.update();
+    expect(camera.position.x).toBeCloseTo(10);
+    expect(camera.position.y).toBeCloseTo(25);
+    expect(camera.position.z).toBeCloseTo(40);
     runtime.dispose();
   });
 });

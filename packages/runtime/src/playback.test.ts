@@ -38,21 +38,27 @@ function setup() {
   return { registry, runtime, scene, composition, score, playback, createdAt };
 }
 
+function itemRoot(scene: THREE.Scene): THREE.Object3D {
+  const container = scene.getObjectByName("item");
+  if (!container?.children[0]) throw new Error("Missing item root");
+  return container.children[0];
+}
+
 describe("score playback", () => {
   it("reconstructs the same state as fixed-step playback, including backward and fractional seeks", async () => {
     const { runtime, scene, playback, createdAt } = setup();
     await playback.seek(0);
     while (!playback.advanceTo(1, 2)) {}
-    const sequential = scene.children[0].position.x;
+    const sequential = itemRoot(scene).position.x;
     await playback.seek(0.45, { batchSize: 2 });
     expect(playback.isPartial).toBe(true);
     expect(runtime.ctx.time.t).toBe(0.45);
-    const fractional = scene.children[0].position.x;
+    const fractional = itemRoot(scene).position.x;
     expect(() => playback.advanceTo(0.5)).toThrow("previous frame");
     await playback.seek(1, { batchSize: 3 });
-    expect(scene.children[0].position.x).toBeCloseTo(sequential, 12);
+    expect(itemRoot(scene).position.x).toBeCloseTo(sequential, 12);
     await playback.seek(0.45);
-    expect(scene.children[0].position.x).toBeCloseTo(fractional, 12);
+    expect(itemRoot(scene).position.x).toBeCloseTo(fractional, 12);
     await playback.seek(1.05);
     expect(playback.currentTime).toBe(1.05);
     expect(createdAt).toEqual([0, 0, 0, 0, 0]);
@@ -71,12 +77,12 @@ describe("score playback", () => {
     });
     expect(progress).toHaveBeenCalledWith(0.2, 1);
     abort.abort();
-    const position = scene.children[0].position.x;
+    const position = itemRoot(scene).position.x;
     resume?.();
     await expect(pending).rejects.toMatchObject({ name: "AbortError" });
-    expect(scene.children[0].position.x).toBe(position);
+    expect(itemRoot(scene).position.x).toBe(position);
     await playback.seek(0);
-    expect(scene.children[0].position.x).toBe(0);
+    expect(itemRoot(scene).position.x).toBe(0);
     playback.dispose();
     runtime.dispose();
   });
@@ -95,7 +101,7 @@ describe("score playback", () => {
     }));
     await player.seek(0.1);
     expect(createdAt).toEqual([0.05]);
-    expect(scene.children[0].position.x).toBeCloseTo(0.055, 12);
+    expect(itemRoot(scene).position.x).toBeCloseTo(0.055, 12);
     player.dispose();
     runtime.dispose();
   });

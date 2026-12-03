@@ -49,6 +49,11 @@ export const orbitRig = defineRig<OrbitParams>({
         camera.lookAt(params.targetX, params.targetY, params.targetZ);
       },
       cameraTarget: () => [params.targetX, params.targetY, params.targetZ],
+      setCameraTarget(target) {
+        const next = { ...params, targetX: target[0], targetY: target[1], targetZ: target[2] };
+        validate(next);
+        params = next;
+      },
       setParams(changed) {
         const next = { ...params, ...changed };
         validate(next);
