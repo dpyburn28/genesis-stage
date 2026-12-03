@@ -15,6 +15,8 @@ export type {
 } from "./camera";
 export { renderStageControls } from "./stage";
 export type { StageControlsController, StageControlsOptions, StageSettingsState } from "./stage";
+export { renderBindingsControls } from "./bindings";
+export type { BindingTargetOption, BindingsControlsOptions } from "./bindings";
 
 export interface PanelEntry {
   id: string;
@@ -25,6 +27,7 @@ export interface PanelEntry {
   generic?: GenericControls;
   onChange: (changed: Record<string, unknown>) => void;
   onPreset?: (preset: { id: string; title: string; params: Record<string, unknown> }) => void;
+  onSavePreset?: () => void;
 }
 
 function addLabel(container: HTMLElement, label: string): HTMLLabelElement {
@@ -154,18 +157,29 @@ export function renderPanel(container: HTMLElement, entry: PanelEntry): void {
 
   if (entry.generic) renderGenericControls(container, entry.generic);
 
-  if (entry.presets?.length) {
+  if (entry.presets?.length || entry.onSavePreset) {
     const presetLabel = addLabel(container, "Preset");
+    const presetControls = document.createElement("div");
+    presetControls.className = "panel-preset-controls";
     const select = document.createElement("select");
     select.append(new Option("(current)", ""));
-    for (const preset of entry.presets) {
+    for (const preset of entry.presets ?? []) {
       select.append(new Option(preset.title, preset.id));
     }
     select.addEventListener("change", () => {
       const preset = entry.presets?.find((candidate) => candidate.id === select.value);
       if (preset) entry.onPreset?.(preset);
     });
-    presetLabel.append(select);
+    presetControls.append(select);
+    if (entry.onSavePreset) {
+      const saveBtn = document.createElement("button");
+      saveBtn.type = "button";
+      saveBtn.textContent = "Save";
+      saveBtn.title = "Save current parameters as a project preset";
+      saveBtn.addEventListener("click", () => entry.onSavePreset?.());
+      presetControls.append(saveBtn);
+    }
+    presetLabel.append(presetControls);
   }
 
   renderSchemaControls(container, entry.schema, entry.params, entry.onChange);

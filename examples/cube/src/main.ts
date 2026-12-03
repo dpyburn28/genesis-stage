@@ -22,8 +22,8 @@ import { orbitRig } from "@gen-stage/rig-orbit";
 import { pathRig } from "@gen-stage/rig-path";
 import { driftRig } from "@gen-stage/rig-drift";
 import { sand } from "@gen-stage/simulation-sand";
-import { renderCameraControls, renderPanel, renderStageControls } from "@gen-stage/panel";
-import type { CameraConstraints, CameraLookAtMode, CameraState } from "@gen-stage/panel";
+import { renderBindingsControls, renderCameraControls, renderPanel, renderStageControls } from "@gen-stage/panel";
+import type { BindingTargetOption, CameraConstraints, CameraLookAtMode, CameraState } from "@gen-stage/panel";
 import { createProjectStore } from "./desktop-store";
 import type { Recorder, RecorderOutput } from "@gen-stage/runtime";
 import {
@@ -67,6 +67,7 @@ const canvas = requireElement(document.querySelector<HTMLCanvasElement>("#stage"
 const controls = requireElement(document.querySelector<HTMLFormElement>("#controls"), "#controls");
 const cameraPanel = requireElement(document.querySelector<HTMLElement>("#camera-panel"), "#camera-panel");
 const stagePanel = requireElement(document.querySelector<HTMLElement>("#stage-panel"), "#stage-panel");
+const bindingsPanel = requireElement(document.querySelector<HTMLElement>("#bindings-panel"), "#bindings-panel");
 const sceneControls = requireElement(document.querySelector<HTMLElement>("#scene-controls"), "#scene-controls");
 const stageSafeFrame = requireElement(document.querySelector<HTMLElement>("#stage-safe-frame"), "#stage-safe-frame");
 const safeFrameBox = requireElement(stageSafeFrame.querySelector<HTMLElement>(".safe-frame-box"), ".safe-frame-box");
@@ -200,14 +201,10 @@ const shippedPresets: Preset[] = [
 ];
 
 const store = createProjectStore();
-let projectGrassPresets: PresetFile[] = [];
+let projectPresets: PresetFile[] = [];
 const projectActions = requireElement(document.querySelector<HTMLDivElement>("#project-actions"), "#project-actions");
 const projectStatus = requireElement(document.querySelector<HTMLOutputElement>("#project-status"), "#project-status");
 const openProjectButton = requireElement(document.querySelector<HTMLButtonElement>("#open-project"), "#open-project");
-const saveGrassPresetButton = requireElement(
-  document.querySelector<HTMLButtonElement>("#save-grass-preset"),
-  "#save-grass-preset",
-);
 const exitCleanViewButton = requireElement(
   document.querySelector<HTMLButtonElement>("#exit-clean-view"),
   "#exit-clean-view",
@@ -1072,7 +1069,7 @@ function resolveDefinitionParams(
   presetId: string | undefined,
   elementParams: Record<string, unknown> | undefined,
 ): Record<string, unknown> {
-  const preset = projectGrassPresets.find((candidate) =>
+  const preset = projectPresets.find((candidate) =>
     candidate.target.definition === definition.id && candidate.id === presetId,
   ) ?? definition.presets?.find((candidate) => candidate.id === presetId);
   return resolveParams({
@@ -1271,13 +1268,14 @@ function rebuildPanel(): void {
       } : undefined,
       presets: [
         ...(definition.presets ?? []).filter((preset) =>
-          !projectGrassPresets.some((saved) => saved.target.definition === definition.id && saved.id === preset.id)),
-        ...projectGrassPresets.filter((preset) => preset.target.definition === definition.id),
+          !projectPresets.some((saved) => saved.target.definition === definition.id && saved.id === preset.id)),
+        ...projectPresets.filter((preset) => preset.target.definition === definition.id),
       ].map((preset) => ({
         id: preset.id,
         title: preset.title,
         params: preset.params as Record<string, unknown>,
       })),
+      onSavePreset: projectOpen ? () => void saveEntryPreset(`presets/generators/${projectId(definition.id)}`, definition, params, element.id) : undefined,
       onChange: (changed) => {
         element.params = { ...element.params, ...changed };
         runtime.setElementParams(element.id, changed);
@@ -1380,11 +1378,16 @@ function rebuildPanel(): void {
         title: `${layer.id} · ${layerDefinition.title}`,
         schema: layerDefinition.schema as Schema,
         params: layerParams,
-        presets: layerDefinition.presets?.map((preset) => ({
+        presets: [
+          ...(layerDefinition.presets ?? []).filter((preset) =>
+            !projectPresets.some((saved) => saved.target.definition === layerDefinition.id && saved.id === preset.id)),
+          ...projectPresets.filter((preset) => preset.target.definition === layerDefinition.id),
+        ].map((preset) => ({
           id: preset.id,
           title: preset.title,
           params: preset.params as Record<string, unknown>,
         })),
+        onSavePreset: projectOpen ? () => void saveEntryPreset("presets/layers", layerDefinition, layerParams, layer.id) : undefined,
         onChange: (changed) => {
           layer.params = { ...layer.params, ...changed };
           runtime.setLayerParams(layer.id, changed);
@@ -1440,11 +1443,40 @@ function rebuildPanel(): void {
       renderEffectActions(panel, baseEffect.id, false);
       continue;
     }
+    const effectParams = resolveDefinitionParams(definition, effect.preset, effect.params);
     renderPanel(panel, {
       id: effect.id,
       title: `${effect.id} · ${definition.title}`,
       schema: definition.schema as Schema,
-      params: resolveDefinitionParams(definition, effect.preset, effect.params),
+      params: effectParams,
+      presets: [
+        ...(definition.presets ?? []).filter((preset) =>
+          !projectPresets.some((saved) => saved.target.definition === definition.id && saved.id === preset.id)),
+        ...projectPresets.filter((preset) => preset.target.definition === definition.id),
+      ].map((preset) => ({
+        id: preset.id,
+        title: preset.title,
+        params: preset.params as Record<string, unknown>,
+      })),
+      onSavePreset: projectOpen ? () => void saveEntryPreset("presets/effects", definition, effectParams, effect.id) : undefined,
+      onPreset: (preset) => {
+        if (activeVariation) {
+          const next = structuredClone(activeVariation);
+          next.overrides[`${effect.id}.preset`] = preset.id;
+          for (const [key, value] of Object.entries(preset.params)) {
+            next.overrides[`${effect.id}.${key}`] = value;
+          }
+          if (applyActiveVariation(next, variationPath)) scheduleVariationSave();
+        } else {
+          effect.preset = preset.id;
+          effect.params = { ...effect.params, ...preset.params };
+          baseEffect.preset = preset.id;
+          baseEffect.params = { ...baseEffect.params, ...preset.params };
+          try { runtime.setEffectParams(effect.id, preset.params); } catch { applyBaseComposition(baseComposition, compositionPath); }
+          scheduleCompositionSave();
+          rebuildPanel();
+        }
+      },
       onChange: (changed) => {
         try {
           runtime.setEffectParams(effect.id, changed);
@@ -1475,11 +1507,40 @@ function rebuildPanel(): void {
       renderEnabledToggle(panel, baseRig.id, false);
       continue;
     }
+    const rigParams = resolveDefinitionParams(definition, rig.preset, rig.params);
     renderPanel(panel, {
       id: rig.id,
       title: `${rig.id} · ${definition.title}`,
       schema: definition.schema as Schema,
-      params: resolveDefinitionParams(definition, rig.preset, rig.params),
+      params: rigParams,
+      presets: [
+        ...(definition.presets ?? []).filter((preset) =>
+          !projectPresets.some((saved) => saved.target.definition === definition.id && saved.id === preset.id)),
+        ...projectPresets.filter((preset) => preset.target.definition === definition.id),
+      ].map((preset) => ({
+        id: preset.id,
+        title: preset.title,
+        params: preset.params as Record<string, unknown>,
+      })),
+      onSavePreset: projectOpen ? () => void saveEntryPreset("presets/rigs", definition, rigParams, rig.id) : undefined,
+      onPreset: (preset) => {
+        if (activeVariation) {
+          const next = structuredClone(activeVariation);
+          next.overrides[`${rig.id}.preset`] = preset.id;
+          for (const [key, value] of Object.entries(preset.params)) {
+            next.overrides[`${rig.id}.${key}`] = value;
+          }
+          if (applyActiveVariation(next, variationPath)) scheduleVariationSave();
+        } else {
+          rig.preset = preset.id;
+          rig.params = { ...rig.params, ...preset.params };
+          baseRig.preset = preset.id;
+          baseRig.params = { ...baseRig.params, ...preset.params };
+          runtime.setRigParams(rig.id, preset.params);
+          scheduleCompositionSave();
+          rebuildPanel();
+        }
+      },
       onChange: (changed) => {
         try {
           runtime.setRigParams(rig.id, changed);
@@ -1501,7 +1562,27 @@ function rebuildPanel(): void {
       })));
     }
   }
-  saveGrassPresetButton.hidden = !composition.elements.some((element) => element.definition === "grass");
+  const bindingTargets: BindingTargetOption[] = scoreTargets(
+    { ...baseComposition, bindings: undefined },
+    registry,
+  ).map(({ path, descriptor }) => ({
+    path,
+    label: path,
+    min: "min" in descriptor ? descriptor.min : undefined,
+    max: "max" in descriptor ? descriptor.max : undefined,
+    defaultValue: typeof descriptor.default === "number" ? descriptor.default : undefined,
+  }));
+  renderBindingsControls(bindingsPanel, {
+    bindings: baseComposition.bindings ?? [],
+    targets: bindingTargets,
+    disabled: Boolean(activeVariation || scorePlayer || scoreBusy),
+    onChange(next) {
+      editBaseComposition((draft) => {
+        if (next.length) draft.bindings = next;
+        else delete draft.bindings;
+      });
+    },
+  });
   refreshCameraElements();
   syncCameraPanel();
   refreshSelectionHelpers();
@@ -1511,14 +1592,14 @@ function loadEffectiveComposition(next: CompositionFile): boolean {
   transformControls.detach();
   selectionBox.visible = false;
   try {
-    runtime.load(next, [...projectGrassPresets, ...shippedPresets]);
+    runtime.load(next, [...projectPresets, ...shippedPresets]);
     composition = next;
     return true;
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not load composition";
     if (composition) {
       try {
-        runtime.load(composition, [...projectGrassPresets, ...shippedPresets]);
+        runtime.load(composition, [...projectPresets, ...shippedPresets]);
       } catch (restoreError) {
         const restoreMessage = restoreError instanceof Error
           ? restoreError.message
@@ -1603,7 +1684,6 @@ function updateStudioControls(): void {
   saveCompositionAsButton.disabled = !projectOpen;
   compositionSelect.disabled = !projectOpen;
   variationSelect.disabled = !projectOpen;
-  saveGrassPresetButton.disabled = !projectOpen;
   saveCompositionButton.title = projectOpen
     ? "Save the current base composition"
     : "Open a project folder to save this composition";
@@ -1622,9 +1702,6 @@ function updateStudioControls(): void {
   saveVariationButton.title = activeVariation
     ? "Save the active variation and its overrides"
     : "Select or create a variation before saving it";
-  saveGrassPresetButton.title = projectOpen
-    ? "Save the current grass settings as a reusable preset"
-    : "Open a project folder to save a grass preset";
   openProjectButton.textContent = projectOpen ? "Change Project Folder" : "Open Project Folder";
   syncStagePanel();
   updateScoreControls();
@@ -1950,7 +2027,7 @@ function restoreLiveScene(): void {
   runtime.clock.reset();
   runtime.ctx.time.t = 0;
   runtime.ctx.time.dt = 0;
-  runtime.load(composition, [...projectGrassPresets, ...shippedPresets]);
+  runtime.load(composition, [...projectPresets, ...shippedPresets]);
   runtime.update();
   stage.scene.background = new Color(composition.stage.background);
 }
@@ -2290,51 +2367,65 @@ async function loadDemoScene(sceneId: keyof typeof demoSceneFiles): Promise<void
   }
 }
 
-async function savePreset(): Promise<void> {
+async function saveEntryPreset(
+  directory: string,
+  definition: RegisteredDefinition,
+  params: Record<string, unknown>,
+  suggestedPrefix: string,
+): Promise<void> {
   if (!projectOpen) {
-    status("Open a project folder before saving a grass preset.");
+    status("Open a project folder before saving a preset.");
     return;
   }
-  const selected = composition.elements.find((element) => element.definition === "grass");
-  if (!selected) {
-    status("No grass element to save");
-    return;
-  }
-  const grassDefinition = registry.require("grass");
-  const params = resolveDefinitionParams(grassDefinition, selected.preset, selected.params);
-  const id = await promptText("Preset id", "my-grass");
+  const id = await promptText("Preset id", `my-${suggestedPrefix}`);
   if (!id) return;
-  const title = await promptText("Preset title", id) ?? id;
+  const safeId = projectId(id.trim());
+  const title = await promptText("Preset title", safeId) ?? safeId;
   const preset: PresetFile = {
     format: "preset",
     version: 2,
-    id,
+    id: safeId,
     title,
-    target: { definition: "grass", apiVersion: grassDefinition.apiVersion },
+    target: { definition: definition.id, apiVersion: definition.apiVersion },
     params,
   };
   try {
-    await store.savePreset("grass", preset);
-    await refreshGrassPresets();
+    await store.savePresetAt(directory, preset);
+    await refreshProjectPresets();
     rebuildPanel();
-    status(`Saved preset ${id}`);
+    status(`Saved preset ${safeId}`);
   } catch (error) {
     status(error instanceof Error ? error.message : "Could not save preset");
   }
 }
 
-async function refreshGrassPresets(): Promise<void> {
-  const ids = await store.listJson("presets/generators/grass");
+async function readPresetsFromDirectory(directory: string, expectedDefinition?: string): Promise<PresetFile[]> {
   const presets: PresetFile[] = [];
-  for (const id of ids) {
-    const preset = await store.readJson<PresetFile>(`presets/generators/grass/${id}.json`);
-    if (preset.format !== "preset" || preset.version !== 2 || preset.id !== id
-      || preset.target?.definition !== "grass" || preset.target.apiVersion !== grass.apiVersion) {
-      throw new Error(`Unsupported grass preset: ${id}`);
-    }
+  for (const id of await store.listJson(directory)) {
+    const preset = await store.readJson<PresetFile>(`${directory}/${id}.json`);
+    if (preset.format !== "preset" || preset.version !== 2 || preset.id !== id) continue;
+    const defId = expectedDefinition ?? preset.target?.definition;
+    const def = defId ? registry.get(defId) : undefined;
+    if (!def || preset.target?.definition !== def.id || preset.target.apiVersion !== def.apiVersion) continue;
     presets.push(preset);
   }
-  projectGrassPresets = presets;
+  return presets;
+}
+
+async function refreshProjectPresets(): Promise<void> {
+  const presets: PresetFile[] = [];
+  const generatorDefs = [
+    fieldWind, terrain, sun, skyTemperate, skyDesert, skyAtmosphere, scatter,
+    grass, wildflowers, rain, fireflies, fogBanks, waterOcean, rockFormations,
+    flockingBirds, tree, orbitDots, sproutPatch, sand,
+  ];
+  for (const def of generatorDefs) {
+    presets.push(...await readPresetsFromDirectory(`presets/generators/${def.id}`, def.id));
+  }
+  presets.push(...await readPresetsFromDirectory("presets/layers"));
+  presets.push(...await readPresetsFromDirectory("presets/effects"));
+  presets.push(...await readPresetsFromDirectory("presets/rigs"));
+  projectPresets = presets;
 }
 
 async function openProject(): Promise<boolean> {
@@ -2342,8 +2433,8 @@ async function openProject(): Promise<boolean> {
   try {
     await store.openProject();
     projectOpen = true;
-    projectGrassPresets = [];
-    await refreshGrassPresets();
+    projectPresets = [];
+    await refreshProjectPresets();
     const compositionId = baseComposition.id;
     const path = `compositions/${compositionId}.json`;
     const existing = await store.listJson("compositions");
@@ -2743,7 +2834,6 @@ async function main(): Promise<void> {
   }, () => { if (!offlineAbort) runtime.render(); });
 
   openProjectButton.addEventListener("click", () => void openProject());
-  saveGrassPresetButton.addEventListener("click", () => void savePreset());
   saveCompositionButton.addEventListener("click", () => void writeActiveComposition());
   saveCompositionAsButton.addEventListener("click", () => void saveCompositionAs());
   addElementButton.addEventListener("click", () => {

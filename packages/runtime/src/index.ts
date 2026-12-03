@@ -17,6 +17,8 @@ import {
   type FieldInstance,
   type Fields,
   type GeneratorInstance,
+  type ModulatorBinding,
+  type ParamDescriptor,
   type RegisteredDefinition,
   type RigDefinition,
   type RigInstance,
@@ -31,7 +33,7 @@ import {
 } from "@gen-stage/contract";
 import { attachShadingLayers, type AttachedShadingLayer } from "./shading";
 import { EffectStack } from "./effects";
-import { ScoreEvaluator } from "./score";
+import { ScoreEvaluator, STAGE_CAMERA_TARGETS } from "./score";
 import { findPreset } from "./presets";
 import { RuntimeResourceTracker } from "./resources";
 
@@ -256,6 +258,18 @@ interface LoadedRig {
   instance: RigInstance<Record<string, unknown>>;
 }
 
+type NumericDescriptor = Extract<ParamDescriptor, { type: "number" | "integer" | "seed" }>;
+
+interface LoadedBinding {
+  target: string;
+  entryId: string;
+  parameter: string;
+  kind: "element" | "layer" | "effect" | "rig" | "stageCamera";
+  descriptor: NumericDescriptor;
+  instance: { value(t: number): number | number[]; dispose(): void };
+  range?: [number, number];
+}
+
 export interface RuntimeCheckpoint {
   time: number;
   dt: number;
@@ -271,6 +285,7 @@ export class CompositionRuntime {
   private readonly loaded = new Map<string, LoadedElement>();
   private readonly effects: LoadedEffect[] = [];
   private readonly rigs: LoadedRig[] = [];
+  private readonly bindings: LoadedBinding[] = [];
   private lastCameraRigTarget?: [number, number, number];
   private lastScoreCameraTarget?: [number, number, number];
   rigPaused = false;
@@ -398,6 +413,11 @@ export class CompositionRuntime {
         const instance = definition.create(this.ctx, params);
         this.rigs.push({ id: rig.id, definition, params, instance });
       }
+      if (mode === "live") {
+        for (const binding of composition.bindings ?? []) {
+          this.createLiveBinding(binding);
+        }
+      }
     } catch (error) {
       this.dispose();
       throw error;
@@ -463,12 +483,171 @@ export class CompositionRuntime {
   update(): void {
     this.ctx.time.t = this.clock.t;
     this.ctx.time.dt = this.clock.dt;
+    if (!this.scoreState && this.bindings.length > 0) {
+      this.applyLiveBindings();
+    }
     for (const element of this.loaded.values()) {
       for (const member of element.members) {
         member.instance.update?.(this.clock.dt, this.ctx);
       }
     }
     this.updateRig();
+  }
+
+  private createLiveBinding(binding: ModulatorBinding): void {
+    const modDef = this.registry.require(binding.modulator.definition);
+    if ("members" in modDef || modDef.role !== "modulator") {
+      throw new Error(`Definition "${binding.modulator.definition}" is not a modulator`);
+    }
+    const modParams = resolveParams({
+      schema: modDef.schema as Schema,
+      element: binding.modulator.params,
+    });
+
+    let entryId = "";
+    let parameter = "";
+    let kind: LoadedBinding["kind"] | undefined;
+    let descriptor: NumericDescriptor | undefined;
+
+    if (binding.target.startsWith("stageCamera.")) {
+      const desc = STAGE_CAMERA_TARGETS[binding.target];
+      if (!desc) throw new Error(`Unknown modulation target: ${binding.target}`);
+      entryId = "__stageCamera__";
+      parameter = binding.target.slice("stageCamera.".length);
+      kind = "stageCamera";
+      descriptor = desc;
+    } else {
+      const sep = binding.target.lastIndexOf(".");
+      if (sep <= 0) throw new Error(`Unknown modulation target: ${binding.target}`);
+      entryId = binding.target.slice(0, sep);
+      parameter = binding.target.slice(sep + 1);
+      const element = this.loaded.get(entryId);
+      if (element) {
+        const desc = (element.definition.schema as Schema)[parameter];
+        if (desc && (desc.type === "number" || desc.type === "integer" || desc.type === "seed")) {
+          kind = "element";
+          descriptor = desc;
+        }
+      }
+      if (!kind) {
+        for (const el of this.loaded.values()) {
+          const layer = el.layers.find((l) => l.id === entryId);
+          if (layer) {
+            const desc = (layer.definition.schema as Schema)[parameter];
+            if (desc && (desc.type === "number" || desc.type === "integer" || desc.type === "seed")) {
+              kind = "layer";
+              descriptor = desc;
+            }
+            break;
+          }
+        }
+      }
+      if (!kind) {
+        const effect = this.effects.find((e) => e.id === entryId);
+        if (effect) {
+          const desc = (effect.definition.schema as Schema)[parameter];
+          if (desc && (desc.type === "number" || desc.type === "integer" || desc.type === "seed")) {
+            kind = "effect";
+            descriptor = desc;
+          }
+        }
+      }
+      if (!kind) {
+        const rig = this.rigs.find((r) => r.id === entryId);
+        if (rig) {
+          const desc = (rig.definition.schema as Schema)[parameter];
+          if (desc && (desc.type === "number" || desc.type === "integer" || desc.type === "seed")) {
+            kind = "rig";
+            descriptor = desc;
+          }
+        }
+      }
+    }
+
+    if (!kind || !descriptor) {
+      throw new Error(`Unknown or non-numeric modulation target: ${binding.target}`);
+    }
+    const instance = modDef.create(this.ctx, modParams);
+    this.bindings.push({
+      target: binding.target,
+      entryId,
+      parameter,
+      kind,
+      descriptor,
+      instance,
+      range: binding.range ? [...binding.range] as [number, number] : undefined,
+    });
+  }
+
+  private applyLiveBindings(): void {
+    for (const binding of this.bindings) {
+      const raw = binding.instance.value(this.clock.t);
+      if (typeof raw !== "number" || !Number.isFinite(raw)) continue;
+      let value = binding.range
+        ? binding.range[0] + (binding.range[1] - binding.range[0]) * raw
+        : raw;
+      if ("min" in binding.descriptor && binding.descriptor.min !== undefined) {
+        value = Math.max(binding.descriptor.min, value);
+      }
+      if ("max" in binding.descriptor && binding.descriptor.max !== undefined) {
+        value = Math.min(binding.descriptor.max, value);
+      }
+      if (binding.descriptor.type === "integer" || binding.descriptor.type === "seed") {
+        value = Math.round(value);
+      }
+
+      if (binding.kind === "element") {
+        const element = this.loaded.get(binding.entryId);
+        if (!element) continue;
+        element.params[binding.parameter] = value;
+        if (binding.descriptor.effect === "uniform") {
+          for (const member of element.members) member.instance.setParams({ [binding.parameter]: value });
+        }
+      } else if (binding.kind === "layer") {
+        for (const element of this.loaded.values()) {
+          const layer = element.layers.find((l) => l.id === binding.entryId);
+          if (!layer) continue;
+          layer.params[binding.parameter] = value;
+          if (binding.descriptor.effect === "uniform") {
+            layer.instance.setParams({ [binding.parameter]: value });
+          }
+          break;
+        }
+      } else if (binding.kind === "effect") {
+        const effect = this.effects.find((e) => e.id === binding.entryId);
+        if (!effect) continue;
+        effect.params[binding.parameter] = value;
+        if (binding.descriptor.effect === "uniform") {
+          effect.instance.setParams({ [binding.parameter]: value });
+        }
+      } else if (binding.kind === "rig") {
+        const rig = this.rigs.find((r) => r.id === binding.entryId);
+        if (!rig || this.rigPaused) continue;
+        rig.params[binding.parameter] = value;
+        rig.instance.setParams?.({ [binding.parameter]: value });
+      } else if (binding.kind === "stageCamera") {
+        if (this.camera instanceof THREE.PerspectiveCamera) {
+          if (binding.parameter === "fov" && value > 0 && value < 180) {
+            this.camera.fov = value;
+            this.camera.updateProjectionMatrix();
+          } else if (binding.parameter === "near" && value > 0 && value < this.camera.far) {
+            this.camera.near = value;
+            this.camera.updateProjectionMatrix();
+          } else if (binding.parameter === "far" && value > this.camera.near) {
+            this.camera.far = value;
+            this.camera.updateProjectionMatrix();
+          } else if (binding.parameter === "zoom" && value > 0) {
+            this.camera.zoom = value;
+            this.camera.updateProjectionMatrix();
+          }
+        }
+        if (!this.rigPaused && !this.rigs.length) {
+          if (binding.parameter === "position.x") this.camera.position.x = value;
+          else if (binding.parameter === "position.y") this.camera.position.y = value;
+          else if (binding.parameter === "position.z") this.camera.position.z = value;
+        }
+      }
+    }
   }
 
   captureCheckpoint(maxBytes: number): RuntimeCheckpoint | undefined {
@@ -827,6 +1006,8 @@ export class CompositionRuntime {
 
   dispose(): void {
     this.scoreState = undefined;
+    for (const binding of this.bindings.reverse()) binding.instance.dispose();
+    this.bindings.length = 0;
     for (const rig of this.rigs.reverse()) rig.instance.dispose();
     this.rigs.length = 0;
     this.effectStack?.dispose();

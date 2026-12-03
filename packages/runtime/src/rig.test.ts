@@ -4,7 +4,7 @@ import { defineGenerator, defineRig, type CompositionFile, type ScoreFile, type 
 import { orbitRig } from "@gen-stage/rig-orbit";
 import { pathRig } from "@gen-stage/rig-path";
 import { driftRig } from "@gen-stage/rig-drift";
-import { CompositionRuntime, DefinitionRegistry, ScoreEvaluator, ScorePlayback } from "./index";
+import { CompositionRuntime, DefinitionRegistry, lfoModulator, ScoreEvaluator, ScorePlayback } from "./index";
 
 function setup() {
   const registry = new DefinitionRegistry();
@@ -224,6 +224,23 @@ describe("camera rigs", () => {
     expect(camera.position.toArray()).toEqual(first);
     expect(runtime.setCameraRigTarget([1, 2, 3])).toBe(true);
     expect(runtime.cameraRigTarget).toEqual([1, 2, 3]);
+    runtime.dispose();
+  });
+
+  it("evaluates live modulator bindings during runtime.update()", () => {
+    const { registry, camera, runtime, composition } = setup();
+    registry.register(lfoModulator);
+    composition.bindings = [
+      { modulator: { definition: "mod.lfo", params: { rate: 1, phase: 0 } }, target: "camera.radius", range: [10, 30] },
+      { modulator: { definition: "mod.lfo", params: { rate: 1, phase: 0 } }, target: "stageCamera.fov", range: [40, 80] },
+    ];
+    runtime.load(composition);
+    // At t=0.25, sin(pi/2) = 1 -> (1 + 1) / 2 = 1 -> radius=30, fov=80
+    runtime.clock.set(0.25);
+    runtime.update();
+    expect(camera.fov).toBeCloseTo(80);
+    // angle at t=0.25 with speed=0.1 -> 2*pi*0.025 = pi/20 -> x = 30 * sin(pi/20)
+    expect(camera.position.x).toBeCloseTo(30 * Math.sin(0.05 * Math.PI));
     runtime.dispose();
   });
 });

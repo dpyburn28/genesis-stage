@@ -11,6 +11,7 @@ export interface ProjectStore {
   saveScore(score: ScoreFile): Promise<void>;
   listJson(path: string): Promise<string[]>;
   savePreset(definition: string, preset: PresetFile): Promise<void>;
+  savePresetAt(directory: string, preset: PresetFile): Promise<void>;
   writeBackup(path: string, value: unknown): Promise<void>;
 }
 
@@ -306,7 +307,12 @@ export class BrowserProjectStore implements ProjectStore {
   }
 
   async savePreset(definition: string, preset: PresetFile): Promise<void> {
-    const path = `presets/generators/${definition}/${preset.id}.json`;
+    await this.savePresetAt(`presets/generators/${definition}`, preset);
+  }
+
+  async savePresetAt(directory: string, preset: PresetFile): Promise<void> {
+    const cleanDir = directory.replace(/\/+$/g, "");
+    const path = `${cleanDir}/${preset.id}.json`;
     let existing: unknown;
     try {
       existing = await readJsonFromFile<unknown>(this.requireRoot(), path);
@@ -321,7 +327,7 @@ export class BrowserProjectStore implements ProjectStore {
       }
       const migrated = migrateFile(existing as { format: string; version: number }, 2) as PresetFile;
       if (!migrated.target || typeof migrated.target !== "object"
-        || migrated.target.definition !== definition
+        || migrated.target.definition !== preset.target.definition
         || migrated.target.apiVersion !== preset.target.apiVersion) {
         throw new Error(`Preset "${path}" targets a different definition`);
       }
