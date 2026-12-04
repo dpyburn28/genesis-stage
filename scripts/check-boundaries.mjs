@@ -28,6 +28,8 @@ const packageRoots = [
   "packages/rig-orbit",
   "packages/rig-path",
   "packages/rig-drift",
+  "packages/rig-three-point",
+  "packages/rig-ambient-hemi",
   "packages/simulation-sand",
   "packages/panel",
   "packages/project-store",

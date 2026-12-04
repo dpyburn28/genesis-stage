@@ -4,6 +4,8 @@ import { defineEffect, defineGenerator, defineModulator, defineRig, defineSimula
 import { orbitRig } from "@gen-stage/rig-orbit";
 import { pathRig } from "@gen-stage/rig-path";
 import { driftRig } from "@gen-stage/rig-drift";
+import { threePointRig } from "@gen-stage/rig-three-point";
+import { ambientHemiRig } from "@gen-stage/rig-ambient-hemi";
 import { CompositionRuntime, DefinitionRegistry, lfoModulator, ScoreEvaluator, ScorePlayback } from "./index";
 
 function setup() {
@@ -374,5 +376,41 @@ describe("camera rigs", () => {
     expect(evaluated.composition.elements[0].params?.offset).toEqual([5, 2.5, 10]);
     evaluator.dispose();
     runtime.dispose();
+  });
+
+  it("mounts threePointRig and ambientHemiRig lights into the scene alongside orbitRig and cleans up on dispose", () => {
+    const registry = new DefinitionRegistry();
+    registry.register(orbitRig);
+    registry.register(threePointRig);
+    registry.register(ambientHemiRig);
+    const scene = new THREE.Scene();
+    const runtime = new CompositionRuntime(registry, scene, new THREE.PerspectiveCamera(), null);
+
+    runtime.load({
+      format: "composition", version: 1, id: "lit-comp", title: "Lit", seed: 1,
+      stage: { size: [10, 10], fps: 10, background: "#000000" },
+      elements: [],
+      rigs: [
+        { id: "cam", definition: "rig.orbit" },
+        { id: "three-point", definition: "rig.three-point", params: { keyIntensity: 3 } },
+        { id: "hemi", definition: "rig.ambient-hemi", params: { hemiIntensity: 0.9 } },
+      ],
+    });
+
+    const threePointGroup = scene.getObjectByName("ThreePointLightingRig");
+    const hemiGroup = scene.getObjectByName("AmbientHemiLightingRig");
+    expect(threePointGroup).toBeDefined();
+    expect(hemiGroup).toBeDefined();
+    expect((threePointGroup!.children[0] as THREE.DirectionalLight).intensity).toBe(3);
+    expect((hemiGroup!.children[0] as THREE.HemisphereLight).intensity).toBe(0.9);
+
+    runtime.setRigParams("three-point", { keyIntensity: 5 });
+    expect((threePointGroup!.children[0] as THREE.DirectionalLight).intensity).toBe(5);
+    expect(() => runtime.setRigParams("three-point", { keyIntensity: -1 })).toThrow("non-negative");
+    expect(() => runtime.setRigParams("hemi", { ambientIntensity: -1 })).toThrow("non-negative");
+
+    runtime.dispose();
+    expect(scene.getObjectByName("ThreePointLightingRig")).toBeUndefined();
+    expect(scene.getObjectByName("AmbientHemiLightingRig")).toBeUndefined();
   });
 });

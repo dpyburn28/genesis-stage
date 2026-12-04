@@ -424,6 +424,9 @@ export class CompositionRuntime {
           element: rig.params,
         });
         const instance = definition.create(this.ctx, params);
+        if (instance.root instanceof THREE.Object3D) {
+          this.scene.add(instance.root);
+        }
         this.rigs.push({ id: rig.id, definition, params, instance });
       }
       if (mode === "live") {
@@ -837,7 +840,9 @@ export class CompositionRuntime {
     if (rig.instance.setParams) rig.instance.setParams(changed);
     else {
       const instance = rig.definition.create(this.ctx, params);
+      if (rig.instance.root instanceof THREE.Object3D) rig.instance.root.removeFromParent();
       rig.instance.dispose();
+      if (instance.root instanceof THREE.Object3D) this.scene.add(instance.root);
       rig.instance = instance;
     }
     rig.params = params;
@@ -1060,7 +1065,10 @@ export class CompositionRuntime {
     this.scoreState = undefined;
     for (const binding of this.bindings.reverse()) binding.instance.dispose();
     this.bindings.length = 0;
-    for (const rig of this.rigs.reverse()) rig.instance.dispose();
+    for (const rig of this.rigs.reverse()) {
+      if (rig.instance.root instanceof THREE.Object3D) rig.instance.root.removeFromParent();
+      rig.instance.dispose();
+    }
     this.rigs.length = 0;
     this.effectStack?.dispose();
     this.effectStack = undefined;

@@ -235,6 +235,7 @@ export interface RigDefinition<P> extends DefinitionBase<P> {
 }
 
 export interface RigInstance<P> {
+  root?: unknown;
   update?(dt: number, ctx: Context): void;
   setParams?(changed: Partial<P>): void;
   cameraTarget?(): [number, number, number];

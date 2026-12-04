@@ -21,6 +21,8 @@ import { datamosh } from "@gen-stage/effect-datamosh";
 import { orbitRig } from "@gen-stage/rig-orbit";
 import { pathRig } from "@gen-stage/rig-path";
 import { driftRig } from "@gen-stage/rig-drift";
+import { threePointRig } from "@gen-stage/rig-three-point";
+import { ambientHemiRig } from "@gen-stage/rig-ambient-hemi";
 import { sand } from "@gen-stage/simulation-sand";
 import { renderBindingsControls, renderCameraControls, renderFieldVisualizerControls, renderPanel, renderStageControls } from "@gen-stage/panel";
 import type { BindingTargetOption, CameraConstraints, CameraLookAtMode, CameraState, ModulatorOption } from "@gen-stage/panel";
@@ -162,6 +164,8 @@ registry.register(lfoModulator);
 registry.register(orbitRig);
 registry.register(pathRig);
 registry.register(driftRig);
+registry.register(threePointRig);
+registry.register(ambientHemiRig);
 registry.register(sand);
 const stage = new Stage(canvas, [1920, 1080]);
 stage.scene.background = new Color("#111827");
@@ -2729,7 +2733,7 @@ function initializeElementDefinitions(): void {
     option.textContent = `${definition.id} · ${definition.title}`;
     addEffectDefinitionSelect.append(option);
   }
-  for (const definition of [orbitRig, pathRig, driftRig]) {
+  for (const definition of [orbitRig, pathRig, driftRig, threePointRig, ambientHemiRig]) {
     const option = document.createElement("option");
     option.value = definition.id;
     option.textContent = `${definition.id} · ${definition.title}`;

@@ -29,6 +29,8 @@
     { "path": "./packages/rig-orbit" },
     { "path": "./packages/rig-path" },
     { "path": "./packages/rig-drift" },
+    { "path": "./packages/rig-three-point" },
+    { "path": "./packages/rig-ambient-hemi" },
     { "path": "./packages/simulation-sand" }
   ]
 }
