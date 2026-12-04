@@ -359,15 +359,19 @@ export class CompositionRuntime {
         throw new Error(`Effect "${effect.id}" is non-deterministic and cannot be used for ${mode} rendering`);
       }
     }
-    if ((composition.rigs?.length ?? 0) > 1) {
-      throw new Error("Only one rig may be active at a time");
-    }
+    let cameraRigCount = 0;
     for (const rig of composition.rigs ?? []) {
       if (targetIds.has(rig.id)) throw new Error(`Duplicate composition target id: ${rig.id}`);
       targetIds.add(rig.id);
       const definition = this.registry.require(rig.definition);
       if ("members" in definition || definition.role !== "rig") {
         throw new Error(`Definition "${rig.definition}" is not a rig`);
+      }
+      if ((definition.rigKind ?? "camera") === "camera") {
+        cameraRigCount += 1;
+        if (cameraRigCount > 1) {
+          throw new Error("Only one rig may control the camera at a time");
+        }
       }
     }
 
@@ -651,11 +655,13 @@ export class CompositionRuntime {
   }
 
   captureCheckpoint(maxBytes: number): RuntimeCheckpoint | undefined {
-    if (!this.scoreState || this.rigs.length || this.effects.length) return undefined;
+    if (!this.scoreState) return undefined;
+    if (this.rigs.some((rig) => rig.definition.checkpointStateless === false)) return undefined;
+    if (this.effects.some((effect) => effect.definition.deterministic === false)) return undefined;
     const simulations: RuntimeCheckpoint["simulations"] = [];
     let bytes = 0;
     for (const element of this.loaded.values()) {
-      if (element.layers.length) return undefined;
+      if (element.layers.some((layer) => layer.definition.checkpointStateless === false)) return undefined;
       for (const [member, entry] of element.members.entries()) {
         if (entry.kind === "simulation") {
           const instance = entry.instance as SimulationInstance<Record<string, unknown>>;
@@ -681,7 +687,9 @@ export class CompositionRuntime {
     const snapshots = new Map(checkpoint.simulations.map((item) => [`${item.id}:${item.member}`, item.state]));
     let restored = 0;
     for (const element of this.loaded.values()) {
-      if (element.layers.length) throw new Error("Checkpoint no longer matches the composition");
+      if (element.layers.some((layer) => layer.definition.checkpointStateless === false)) {
+        throw new Error("Checkpoint no longer matches the composition");
+      }
       for (const [index, entry] of element.members.entries()) {
         if (entry.kind === "simulation") {
           const state = snapshots.get(`${element.id}:${index}`);
@@ -694,25 +702,37 @@ export class CompositionRuntime {
         }
       }
     }
-    if (restored !== checkpoint.simulations.length || this.rigs.length || this.effects.length) {
+    if (
+      restored !== checkpoint.simulations.length
+      || this.rigs.some((rig) => rig.definition.checkpointStateless === false)
+      || this.effects.some((effect) => effect.definition.deterministic === false)
+    ) {
       throw new Error("Checkpoint no longer matches the composition");
     }
+    this.updateRig();
     return warnings;
   }
 
   updateRig(): void {
     this.ctx.time.t = this.clock.t;
     this.ctx.time.dt = this.clock.dt;
-    if (!this.rigPaused) {
-      for (const rig of this.rigs) {
-        rig.instance.update?.(this.clock.dt, this.ctx);
-        this.lastCameraRigTarget = rig.instance.cameraTarget?.();
+    for (const rig of this.rigs) {
+      const isCameraRig = (rig.definition.rigKind ?? "camera") === "camera";
+      if (isCameraRig && this.rigPaused) continue;
+      rig.instance.update?.(this.clock.dt, this.ctx);
+      if (isCameraRig) {
+        const target = rig.instance.cameraTarget?.();
+        if (target) this.lastCameraRigTarget = target;
       }
     }
   }
 
   get hasRig(): boolean {
     return this.rigs.length > 0;
+  }
+
+  get hasCameraRig(): boolean {
+    return this.rigs.some((rig) => (rig.definition.rigKind ?? "camera") === "camera");
   }
 
   get cameraRigTarget(): [number, number, number] | undefined {

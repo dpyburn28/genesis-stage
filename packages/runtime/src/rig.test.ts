@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { defineGenerator, defineRig, type CompositionFile, type ScoreFile, type VariationFile } from "@gen-stage/contract";
+import { defineEffect, defineGenerator, defineRig, defineSimulation, type CompositionFile, type ScoreFile, type VariationFile } from "@gen-stage/contract";
 import { orbitRig } from "@gen-stage/rig-orbit";
 import { pathRig } from "@gen-stage/rig-path";
 import { driftRig } from "@gen-stage/rig-drift";
@@ -241,6 +241,83 @@ describe("camera rigs", () => {
     expect(camera.fov).toBeCloseTo(80);
     // angle at t=0.25 with speed=0.1 -> 2*pi*0.025 = pi/20 -> x = 30 * sin(pi/20)
     expect(camera.position.x).toBeCloseTo(30 * Math.sin(0.05 * Math.PI));
+    runtime.dispose();
+  });
+
+  it("allows lighting rigs alongside a camera rig and keeps lighting rigs updating when camera rig is paused", () => {
+    const { registry, runtime, composition } = setup();
+    const lightUpdate = vi.fn();
+    registry.register(defineRig<{ intensity: number }>({
+      id: "rig.test-light",
+      apiVersion: 1,
+      title: "Test light",
+      version: "1.0.0",
+      role: "rig",
+      rigKind: "lighting",
+      schema: { intensity: { type: "number", default: 1, effect: "uniform" } },
+      create: () => ({ update: lightUpdate, dispose() {} }),
+    }));
+    composition.rigs!.push({ id: "lights", definition: "rig.test-light" });
+    runtime.load(composition);
+    expect(runtime.hasCameraRig).toBe(true);
+
+    runtime.rigPaused = true;
+    runtime.clock.set(1);
+    runtime.update();
+    expect(lightUpdate).toHaveBeenCalledOnce();
+    runtime.dispose();
+  });
+
+  it("captures and restores simulation checkpoints when stateless rigs and deterministic effects are active", async () => {
+    const { registry, runtime, composition } = setup();
+    let simCounter = 0;
+    registry.register(defineSimulation<Record<string, never>>({
+      id: "sim.counter",
+      apiVersion: 1,
+      title: "Counter",
+      version: "1.0.0",
+      role: "simulation",
+      schema: {},
+      create: () => ({
+        root: new THREE.Group(),
+        update() { simCounter += 1; },
+        setParams() {},
+        checkpoint: () => new Uint8Array([simCounter & 0xff]),
+        restore: (state) => { simCounter = state[0] ?? 0; },
+        dispose() {},
+      }),
+    }));
+    registry.register(defineEffect<Record<string, never>>({
+      id: "fx.pass",
+      apiVersion: 1,
+      title: "Pass",
+      version: "1.0.0",
+      role: "effect",
+      deterministic: true,
+      schema: {},
+      create: () => ({
+        passes: [{ fragmentShader: "void mainImage(const in vec4 i, const in vec2 uv, out vec4 o) { o = i; }" }],
+        setParams() {},
+        dispose() {},
+      }),
+    }));
+    composition.elements = [{ id: "sim", definition: "sim.counter" }];
+    composition.effects = [{ id: "fx", definition: "fx.pass" }];
+    const score: ScoreFile = {
+      format: "score", version: 1, id: "sim-score", base: { composition: "base" },
+      duration: 2, tracks: [], cues: [],
+    };
+    const evaluator = new ScoreEvaluator({ score, composition, registry, context: runtime.ctx });
+    runtime.applyScore(evaluator, 0);
+    runtime.clock.set(0.5);
+    runtime.update();
+    simCounter = 42;
+    const checkpoint = runtime.captureCheckpoint(1024);
+    expect(checkpoint).toBeDefined();
+    simCounter = 0;
+    runtime.restoreCheckpoint(evaluator, checkpoint!);
+    expect(simCounter).toBe(42);
+    evaluator.dispose();
     runtime.dispose();
   });
 });

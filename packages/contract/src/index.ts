@@ -230,6 +230,7 @@ export const layerHookTokens = {
 
 export interface RigDefinition<P> extends DefinitionBase<P> {
   role: "rig";
+  rigKind?: "camera" | "lighting";
   create(ctx: Context, params: P): RigInstance<P>;
 }
 

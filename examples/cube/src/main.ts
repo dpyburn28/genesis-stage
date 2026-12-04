@@ -604,8 +604,15 @@ function setDemoCamera(sceneId: keyof typeof demoSceneFiles): void {
   cameraControls.saveState();
 }
 
+function isCameraRigDefinition(definitionId: string): boolean {
+  const def = registry.get(definitionId);
+  if (!def || "members" in def || def.role !== "rig") return false;
+  return (def.rigKind ?? "camera") === "camera";
+}
+
 function rigConfigured(): boolean {
-  return Boolean((scoreInputs?.composition ?? baseComposition)?.rigs?.length);
+  const rigs = (scoreInputs?.composition ?? baseComposition)?.rigs ?? [];
+  return rigs.some((rig) => isCameraRigDefinition(rig.definition));
 }
 
 function syncRigTarget(): void {
@@ -1838,8 +1845,9 @@ function updateStudioControls(): void {
   addElementButton.disabled = !editingBase;
   addEffectDefinitionSelect.disabled = !editingBase;
   addEffectButton.disabled = !editingBase;
-  addRigDefinitionSelect.disabled = !editingBase || Boolean(baseComposition.rigs?.length);
-  addRigButton.disabled = !editingBase || Boolean(baseComposition.rigs?.length);
+  const selectedRigIsCamera = isCameraRigDefinition(addRigDefinitionSelect.value);
+  addRigDefinitionSelect.disabled = !editingBase;
+  addRigButton.disabled = !editingBase || (selectedRigIsCamera && rigConfigured());
   addDefinitionSelect.title = editingBase
     ? "Choose an element definition to add to the base composition"
     : "Switch to Base composition before adding elements";
@@ -3033,6 +3041,7 @@ async function main(): Promise<void> {
       draft.effects.push({ id: createElementId(definition.id), definition: definition.id });
     });
   });
+  addRigDefinitionSelect.addEventListener("change", updateStudioControls);
   addRigButton.addEventListener("click", () => {
     const definition = registry.get(addRigDefinitionSelect.value);
     if (!definition || "members" in definition || definition.role !== "rig") {

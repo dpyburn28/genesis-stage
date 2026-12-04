@@ -108,7 +108,7 @@ export class ScorePlayback {
   }
 
   private saveCheckpoint(): void {
-    if (this.evaluator.hasRigs || this.frame === 0 || this.frame % (this.fps * 5) !== 0 || this.checkpoints.has(this.frame)) return;
+    if (this.frame === 0 || this.frame % (this.fps * 5) !== 0 || this.checkpoints.has(this.frame)) return;
     const limit = 32 * 1024 * 1024;
     const checkpoint = this.runtime.captureCheckpoint(limit);
     if (!checkpoint) return;
