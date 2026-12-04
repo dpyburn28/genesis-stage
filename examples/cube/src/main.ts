@@ -1503,11 +1503,11 @@ function rebuildPanel(): void {
           runtime.setLayerParams(layer.id, changed);
           if (activeVariation) {
             updateVariationOverrides(layer.id, changed);
-          } else {
             const baseLayer = baseComposition.elements
               .flatMap((candidate) => candidate.layers ?? [])
               .find((candidate) => candidate.id === layer.id);
             if (baseLayer) baseLayer.params = { ...baseLayer.params, ...changed };
+            commitHistory(`edit ${layer.id}`, `param:${layer.id}`);
             scheduleCompositionSave();
           }
         },
@@ -1530,12 +1530,64 @@ function rebuildPanel(): void {
               baseLayer.params = { ...baseLayer.params, ...preset.params };
             }
             runtime.setLayerParams(layer.id, preset.params);
+            commitHistory(`preset ${layer.id}`);
             scheduleCompositionSave();
             rebuildPanel();
           }
         },
       });
       renderEnabledToggle(layerPanel, layer.id, true);
+      if (!activeVariation) {
+        const layerIndex = (baseElement.layers ?? []).findIndex((candidate) => candidate.id === layer.id);
+        const layerActions = document.createElement("div");
+        layerActions.className = "element-actions";
+        const upBtn = makeButton("↑", () => editBaseComposition((draft) => {
+          const target = draft.elements.find((candidate) => candidate.id === element.id);
+          const layers = target?.layers ?? [];
+          const idx = layers.findIndex((candidate) => candidate.id === layer.id);
+          if (idx <= 0) return;
+          const [moved] = layers.splice(idx, 1);
+          layers.splice(idx - 1, 0, moved);
+        }), "Move layer up");
+        const downBtn = makeButton("↓", () => editBaseComposition((draft) => {
+          const target = draft.elements.find((candidate) => candidate.id === element.id);
+          const layers = target?.layers ?? [];
+          const idx = layers.findIndex((candidate) => candidate.id === layer.id);
+          if (idx < 0 || idx >= layers.length - 1) return;
+          const [moved] = layers.splice(idx, 1);
+          layers.splice(idx + 1, 0, moved);
+        }), "Move layer down");
+        upBtn.disabled = layerIndex <= 0;
+        downBtn.disabled = layerIndex >= (baseElement.layers?.length ?? 0) - 1;
+        layerActions.append(upBtn, downBtn, makeButton("Remove", () => editBaseComposition((draft) => {
+          const target = draft.elements.find((candidate) => candidate.id === element.id);
+          if (!target?.layers) return;
+          target.layers = target.layers.filter((candidate) => candidate.id !== layer.id);
+          if (target.layers.length === 0) delete target.layers;
+        })));
+        layerPanel.append(layerActions);
+      }
+    }
+    if (!activeVariation && isRenderable) {
+      const layerAddRow = document.createElement("div");
+      layerAddRow.className = "layer-add-row";
+      const layerSelect = document.createElement("select");
+      layerSelect.setAttribute("aria-label", `Add shading layer to ${element.id}`);
+      for (const layerDef of [windSway]) {
+        layerSelect.append(new Option(`${layerDef.id} · ${layerDef.title}`, layerDef.id));
+      }
+      const addLayerBtn = makeButton("Add layer", () => {
+        const defId = layerSelect.value;
+        if (!defId) return;
+        editBaseComposition((draft) => {
+          const target = draft.elements.find((candidate) => candidate.id === element.id);
+          if (!target) return;
+          target.layers ??= [];
+          target.layers.push({ id: createElementId(defId), definition: defId });
+        });
+      });
+      layerAddRow.append(layerSelect, addLayerBtn);
+      elementPanel.append(layerAddRow);
     }
   }
   for (const baseEffect of baseComposition.effects ?? []) {

@@ -50,28 +50,28 @@ function attachToMaterial(
 ): void {
   const vertexLayers = layers.filter((layer) => layer.definition.hook === "vertex");
   const baseColorLayers = layers.filter((layer) => layer.definition.hook === "baseColor");
-  const unsupported = layers.filter(
-    (layer) => layer.definition.hook !== "vertex" && layer.definition.hook !== "baseColor",
-  );
-  if (unsupported.length) {
-    throw new Error(
-      `Shading hook "${unsupported[0].definition.hook}" is not supported by this backend`,
-    );
+  const normalLayers = layers.filter((layer) => layer.definition.hook === "normal");
+  const emissiveLayers = layers.filter((layer) => layer.definition.hook === "emissive");
+  const outputLayers = layers.filter((layer) => layer.definition.hook === "output");
+
+  for (const group of [vertexLayers, baseColorLayers, normalLayers, emissiveLayers, outputLayers]) {
+    validateEntryNames(group);
   }
 
-  validateEntryNames(vertexLayers);
-  validateEntryNames(baseColorLayers);
+  const hooks: MaterialHookLayers = {
+    vertex: vertexLayers,
+    baseColor: baseColorLayers,
+    normal: normalLayers,
+    emissive: emissiveLayers,
+    output: outputLayers,
+  };
 
-  if (material instanceof THREE.MeshStandardMaterial) {
-    attachMaterialShader(material, vertexLayers, baseColorLayers);
-    return;
-  }
-  if (material instanceof THREE.MeshBasicMaterial) {
-    attachMaterialShader(material, vertexLayers, baseColorLayers);
+  if (material instanceof THREE.MeshStandardMaterial || material instanceof THREE.MeshBasicMaterial) {
+    attachMaterialShader(material, hooks);
     return;
   }
   if (material instanceof THREE.ShaderMaterial) {
-    attachShaderMaterial(material, vertexLayers, baseColorLayers);
+    attachShaderMaterial(material, hooks);
     return;
   }
   throw new Error(
@@ -79,29 +79,52 @@ function attachToMaterial(
   );
 }
 
+interface MaterialHookLayers {
+  vertex: LayerWithShader[];
+  baseColor: LayerWithShader[];
+  normal: LayerWithShader[];
+  emissive: LayerWithShader[];
+  output: LayerWithShader[];
+}
+
+function allLayers(hooks: MaterialHookLayers): LayerWithShader[] {
+  return [...hooks.vertex, ...hooks.baseColor, ...hooks.normal, ...hooks.emissive, ...hooks.output];
+}
+
 function attachMaterialShader(
   material: THREE.Material,
-  vertexLayers: LayerWithShader[],
-  baseColorLayers: LayerWithShader[],
+  hooks: MaterialHookLayers,
 ): void {
   const previousCompile = material.onBeforeCompile;
   const previousCacheKey = material.customProgramCacheKey;
+  const layers = allLayers(hooks);
 
   material.onBeforeCompile = (
     shader: WebGLProgramParametersWithUniforms,
     renderer: THREE.WebGLRenderer,
   ) => {
     previousCompile.call(material, shader, renderer);
-    if (vertexLayers.length) injectStandardVertex(shader, vertexLayers);
-    if (baseColorLayers.length) injectStandardBaseColor(shader, baseColorLayers);
-    mergeUniforms(shader.uniforms, [...vertexLayers, ...baseColorLayers]);
+    if (hooks.vertex.length) injectStandardVertex(shader, hooks.vertex);
+    if (hooks.baseColor.length) {
+      injectStandardFragmentHook(shader, hooks.baseColor, layerHookTokens.baseColor, "#include <color_fragment>", "diffuseColor.rgb");
+    }
+    if (hooks.normal.length) {
+      injectStandardFragmentHook(shader, hooks.normal, layerHookTokens.normal, "#include <normal_fragment_maps>", "normal", true);
+    }
+    if (hooks.emissive.length) {
+      injectStandardFragmentHook(shader, hooks.emissive, layerHookTokens.emissive, "#include <emissivemap_fragment>", "totalEmissiveRadiance");
+    }
+    if (hooks.output.length) {
+      injectStandardFragmentHook(shader, hooks.output, layerHookTokens.output, "#include <dithering_fragment>", "gl_FragColor.rgb");
+    }
+    mergeUniforms(shader.uniforms, layers);
   };
 
   material.customProgramCacheKey = () => [
     previousCacheKey.call(material),
     "gs-layers",
-    ...[...vertexLayers, ...baseColorLayers].map(
-      (layer) => `${layer.definition.id}@${layer.definition.version}:${layer.definition.hook}`,
+    ...layers.map(
+      (layer) => `${layer.definition.id}@${layer.definition.version}:${layer.definition.hook}:${layer.definition.blend ?? "replace"}`,
     ),
   ].join("|");
 
@@ -110,26 +133,53 @@ function attachMaterialShader(
 
 function attachShaderMaterial(
   material: THREE.ShaderMaterial,
-  vertexLayers: LayerWithShader[],
-  baseColorLayers: LayerWithShader[],
+  hooks: MaterialHookLayers,
 ): void {
-  if (vertexLayers.length) {
+  if (hooks.vertex.length) {
     material.vertexShader = prependShader(
       material.vertexShader,
-      [...vertexLayers],
-      vertexCalls(vertexLayers),
-      "GS_LAYER_VERTEX",
+      hooks.vertex,
+      vertexCalls(hooks.vertex),
+      layerHookTokens.vertex,
     );
   }
-  if (baseColorLayers.length) {
-    material.fragmentShader = prependShader(
+  const fragLayers: LayerWithShader[] = [];
+  if (hooks.baseColor.length) {
+    material.fragmentShader = replaceFragmentMarker(
       material.fragmentShader,
-      [...baseColorLayers],
-      baseColorCalls(baseColorLayers, "baseColor"),
-      "GS_LAYER_BASE_COLOR",
+      blendCalls(hooks.baseColor, "baseColor"),
+      layerHookTokens.baseColor,
     );
+    fragLayers.push(...hooks.baseColor);
   }
-  mergeUniforms(material.uniforms, [...vertexLayers, ...baseColorLayers]);
+  if (hooks.normal.length) {
+    material.fragmentShader = replaceFragmentMarker(
+      material.fragmentShader,
+      [...blendCalls(hooks.normal, "normal"), "normal = normalize(normal);"],
+      layerHookTokens.normal,
+    );
+    fragLayers.push(...hooks.normal);
+  }
+  if (hooks.emissive.length) {
+    material.fragmentShader = replaceFragmentMarker(
+      material.fragmentShader,
+      blendCalls(hooks.emissive, "emissive"),
+      layerHookTokens.emissive,
+    );
+    fragLayers.push(...hooks.emissive);
+  }
+  if (hooks.output.length) {
+    material.fragmentShader = replaceFragmentMarker(
+      material.fragmentShader,
+      blendCalls(hooks.output, "gl_FragColor.rgb"),
+      layerHookTokens.output,
+    );
+    fragLayers.push(...hooks.output);
+  }
+  if (fragLayers.length) {
+    material.fragmentShader = prependShader(material.fragmentShader, fragLayers);
+  }
+  mergeUniforms(material.uniforms, allLayers(hooks));
   material.needsUpdate = true;
 }
 
@@ -171,19 +221,35 @@ function injectStandardVertex(
   }
 }
 
-function injectStandardBaseColor(
+function replaceFragmentMarker(
+  shader: string,
+  calls: string[],
+  token: string,
+): string {
+  const marker = `/* ${token} */`;
+  if (!shader.includes(marker)) {
+    throw new Error(`ShaderMaterial is missing the ${token} hook marker`);
+  }
+  return shader.replace(marker, calls.join("\n"));
+}
+
+function injectStandardFragmentHook(
   shader: WebGLProgramParametersWithUniforms,
   layers: LayerWithShader[],
+  token: string,
+  includeMarker: string,
+  variable: string,
+  normalizeAfter = false,
 ): void {
-  const marker = `/* ${layerHookTokens.baseColor} */`;
-  const calls = baseColorCalls(layers, "diffuseColor.rgb");
+  const marker = `/* ${token} */`;
+  const calls = blendCalls(layers, variable);
+  if (normalizeAfter) calls.push(`${variable} = normalize(${variable});`);
   if (shader.fragmentShader.includes(marker)) {
     shader.fragmentShader = shader.fragmentShader.replace(marker, calls.join("\n"));
   } else {
-    const includeMarker = "#include <color_fragment>";
     if (!shader.fragmentShader.includes(includeMarker)) {
       throw new Error(
-        "MeshStandardMaterial shader is missing <color_fragment> and the base-color hook token",
+        `Material shader is missing ${includeMarker} and the ${token} hook token`,
       );
     }
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -214,7 +280,7 @@ function vertexCalls(layers: LayerWithShader[], position = "worldPosition"): str
   return layers.map((layer) => `${layer.shader.entry}(${position}, uv);`);
 }
 
-function baseColorCalls(
+function blendCalls(
   layers: LayerWithShader[],
   variable: string,
   uv = "vUv",

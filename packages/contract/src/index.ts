@@ -223,6 +223,9 @@ export interface ShadingLayerDefinition<P> extends DefinitionBase<P> {
 export const layerHookTokens = {
   vertex: "GS_LAYER_VERTEX",
   baseColor: "GS_LAYER_BASE_COLOR",
+  normal: "GS_LAYER_NORMAL",
+  emissive: "GS_LAYER_EMISSIVE",
+  output: "GS_LAYER_OUTPUT",
 } as const;
 
 export interface RigDefinition<P> extends DefinitionBase<P> {

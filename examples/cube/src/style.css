@@ -573,6 +573,29 @@ body {
   font-size: 12px;
 }
 
+.layer-add-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.layer-add-row select {
+  flex: 1;
+  min-width: 0;
+}
+
+.layer-add-row button {
+  padding: 2px 6px;
+  border: 1px solid #475569;
+  border-radius: 4px;
+  background: #1e293b;
+  color: white;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
 #project-actions {
   position: fixed;
   left: 16px;
