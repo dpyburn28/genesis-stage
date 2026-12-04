@@ -112,21 +112,22 @@ describe("rock formations", () => {
       stage: { size: [10, 10], fps: 60, background: "#000000" },
       elements: [{ id: "rocks", definition: "rock-formations", params: { count: 8, shape: "mixed" } }],
     });
-    const root = scene.children[0] as THREE.Group;
+    const container = scene.children[0] as THREE.Group;
+    const root = container.children[0] as THREE.Group;
     const meshes = root.children as THREE.InstancedMesh[];
     const material = meshes[0].material as THREE.MeshStandardMaterial;
     const geometryDispose = vi.spyOn(meshes[0].geometry, "dispose");
     const materialDispose = vi.spyOn(material, "dispose");
     const meshDispose = vi.spyOn(meshes[0], "dispose");
     runtime.setElementParams("rocks", { color: "#ff0000", variationColor: "#00ff00", roughness: 0.3 });
-    expect(scene.children[0]).toBe(root);
+    expect(container.children[0]).toBe(root);
     expect(material.roughness).toBe(0.3);
     expect(meshes[0].instanceColor?.count).toBe(meshes[0].count);
     runtime.setElementParams("rocks", { count: 12 });
     expect(meshDispose).toHaveBeenCalledOnce();
     expect(geometryDispose).toHaveBeenCalledOnce();
     expect(materialDispose).toHaveBeenCalledOnce();
-    const replacement = scene.children[0] as THREE.Group;
+    const replacement = container.children[0] as THREE.Group;
     expect((replacement.children as THREE.InstancedMesh[]).reduce((total, mesh) => total + mesh.count, 0)).toBe(12);
     runtime.dispose();
     expect(scene.children).toHaveLength(0);
@@ -154,7 +155,7 @@ describe("rock formations", () => {
       runtime.applyScore(evaluator, t);
       runtime.clock.set(t);
       runtime.update();
-      const root = scene.children[0] as THREE.Group;
+      const root = (scene.children[0] as THREE.Group).children[0] as THREE.Group;
       return (root.children[0] as THREE.InstancedMesh).material instanceof THREE.Material
         ? (root.children[0] as THREE.InstancedMesh).material.roughness
         : 0;

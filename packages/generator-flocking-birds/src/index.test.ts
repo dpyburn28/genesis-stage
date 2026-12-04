@@ -73,7 +73,8 @@ describe("flocking birds", () => {
       stage: { size: [10, 10], fps: 60, background: "#000000" },
       elements: [{ id: "birds", definition: "flocking-birds", params: { count: 3 } }],
     });
-    const root = scene.children[0] as THREE.Group;
+    const container = scene.children[0] as THREE.Group;
+    const root = container.children[0] as THREE.Group;
     const meshes = root.children as THREE.InstancedMesh[];
     const disposals = [
       ...meshes.map((mesh) => vi.spyOn(mesh, "dispose")),
@@ -82,12 +83,12 @@ describe("flocking birds", () => {
     ];
     const initialHeight = matrixAt(meshes[0]).elements[13];
     runtime.setElementParams("birds", { altitude: 600, color: "#ff0000" });
-    expect(scene.children[0]).toBe(root);
+    expect(container.children[0]).toBe(root);
     expect(matrixAt(meshes[0]).elements[13] - initialHeight).toBeCloseTo(280, 3);
     expect((meshes[0].material as THREE.MeshBasicMaterial).color.getHexString()).toBe("ff0000");
     runtime.setElementParams("birds", { count: 5 });
     for (const dispose of disposals) expect(dispose).toHaveBeenCalledOnce();
-    const replacement = scene.children[0] as THREE.Group;
+    const replacement = container.children[0] as THREE.Group;
     expect((replacement.children[0] as THREE.InstancedMesh).count).toBe(5);
     const replacementDispose = vi.spyOn((replacement.children[0] as THREE.InstancedMesh).geometry, "dispose");
     runtime.dispose();
@@ -142,7 +143,7 @@ describe("flocking birds", () => {
       runtime.applyScore(evaluator, t);
       runtime.clock.set(t);
       runtime.update();
-      return matrixAt((scene.children[0] as THREE.Group).children[1] as THREE.InstancedMesh);
+      return matrixAt(((scene.children[0] as THREE.Group).children[0] as THREE.Group).children[1] as THREE.InstancedMesh);
     }
     const first = seek(3);
     expect(seek(8)).not.toEqual(first);

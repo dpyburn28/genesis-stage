@@ -77,7 +77,8 @@ describe("rain", () => {
       stage: { size: [10, 10], fps: 60, background: "#000000" },
       elements: [{ id: "rain", definition: "rain", params: { capacity: 100, density: 1 } }],
     });
-    const root = scene.children[0] as THREE.LineSegments;
+    const container = scene.children[0] as THREE.Group;
+    const root = container.children[0] as THREE.LineSegments;
     const material = root.material as THREE.LineBasicMaterial;
     const geometryDispose = vi.spyOn(root.geometry, "dispose");
     const materialDispose = vi.spyOn(material, "dispose");
@@ -112,7 +113,7 @@ describe("rain", () => {
       runtime.applyScore(evaluator, t);
       runtime.clock.set(t);
       runtime.update();
-      return scene.children[0] as THREE.LineSegments;
+      return (scene.children[0] as THREE.Group).children[0] as THREE.LineSegments;
     }
     const first = seek(3);
     const visible = first.geometry.drawRange.count;

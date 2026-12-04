@@ -31,12 +31,13 @@ describe("fireflies", () => {
       stage: { size: [10, 10], fps: 60, background: "#000000" },
       elements: [{ id: "flies", definition: "fireflies", params: { count: 10 } }],
     });
-    const points = scene.children[0] as THREE.Points;
+    const container = scene.children[0] as THREE.Group;
+    const points = container.children[0] as THREE.Points;
     const material = points.material as THREE.ShaderMaterial;
     const geometryDispose = vi.spyOn(points.geometry, "dispose");
     const materialDispose = vi.spyOn(material, "dispose");
     runtime.setElementParams("flies", { synchronization: 1, brightness: 0, color: "#ff0000", glowSize: 25 });
-    expect(scene.children[0]).toBe(points);
+    expect(container.children[0]).toBe(points);
     expect(material.uniforms.uSynchronization.value).toBe(1);
     expect(material.uniforms.uBrightness.value).toBe(0);
     expect(material.uniforms.uColor.value.getHexString()).toBe("ff0000");
@@ -47,7 +48,7 @@ describe("fireflies", () => {
     runtime.setElementParams("flies", { count: 20 });
     expect(geometryDispose).toHaveBeenCalledOnce();
     expect(materialDispose).toHaveBeenCalledOnce();
-    const replacement = scene.children[0] as THREE.Points;
+    const replacement = container.children[0] as THREE.Points;
     expect(replacement.geometry.getAttribute("position").count).toBe(20);
     const replacementDispose = vi.spyOn(replacement.geometry, "dispose");
     runtime.dispose();
@@ -74,7 +75,7 @@ describe("fireflies", () => {
       runtime.applyScore(evaluator, t);
       runtime.clock.set(t);
       runtime.update();
-      return (scene.children[0] as THREE.Points).material as THREE.ShaderMaterial;
+      return ((scene.children[0] as THREE.Group).children[0] as THREE.Points).material as THREE.ShaderMaterial;
     }
     expect(seek(3).uniforms.uBrightness.value).toBeCloseTo(0.3);
     expect(seek(8).uniforms.uBrightness.value).toBeCloseTo(0.8);

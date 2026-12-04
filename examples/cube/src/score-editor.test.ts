@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { defineEffect, defineGenerator, defineShadingLayer, type CompositionFile } from "@gen-stage/contract";
-import { DefinitionRegistry } from "@gen-stage/runtime";
+import { DefinitionRegistry, STAGE_CAMERA_TARGETS } from "@gen-stage/runtime";
 import { scoreEntries, scoreTargets } from "./score-editor";
 
 describe("score editor target discovery", () => {
@@ -35,6 +35,11 @@ describe("score editor target discovery", () => {
       bindings: [{ target: "item.amount", modulator: { definition: "mod.lfo" } }],
     };
     expect(scoreEntries(composition).map((entry) => entry.id)).toEqual(["item", "layer1", "effect1"]);
-    expect(scoreTargets(composition, registry).map((target) => target.path)).toEqual(["item.count", "layer1.strength", "effect1.gain"]);
+    expect(scoreTargets(composition, registry).map((target) => target.path)).toEqual([
+      "item.count",
+      "layer1.strength",
+      "effect1.gain",
+      ...Object.keys(STAGE_CAMERA_TARGETS),
+    ]);
   });
 });

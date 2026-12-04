@@ -25,7 +25,8 @@ describe("Sprout Patch", () => {
       stage: { size: [10, 10], fps: 60, background: "#000000" },
       elements: [{ id: "sprouts", definition: sproutPatch.id }],
     });
-    const mesh = scene.children[0]?.children[0];
+    const container = scene.children[0] as THREE.Group;
+    const mesh = container.children[0]?.children[0];
     if (!(mesh instanceof THREE.InstancedMesh) || !(mesh.material instanceof THREE.MeshBasicMaterial)) {
       throw new Error("Expected an instanced sprout mesh");
     }
@@ -39,7 +40,7 @@ describe("Sprout Patch", () => {
     expect(meshDispose).toHaveBeenCalledOnce();
     expect(geometryDispose).toHaveBeenCalledOnce();
     expect(materialDispose).toHaveBeenCalledOnce();
-    const replacement = scene.children[0]?.children[0];
+    const replacement = container.children[0]?.children[0];
     if (!(replacement instanceof THREE.InstancedMesh)) throw new Error("Expected regenerated sprout mesh");
     expect(replacement.count).toBe(12);
     runtime.dispose();

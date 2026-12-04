@@ -124,7 +124,7 @@ export class FieldVisualizer {
     }
     this.root.visible = true;
     const heightField = this.state.followTerrain && this.state.capability !== "field.height"
-      ? runtime.getField<number>("field.height")
+      ? runtime.getField("field.height")
       : undefined;
 
     const steps = Math.max(2, this.state.resolution);

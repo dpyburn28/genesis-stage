@@ -25,7 +25,8 @@ describe("Orbit Dots", () => {
       stage: { size: [10, 10], fps: 60, background: "#000000" },
       elements: [{ id: "dots", definition: orbitDots.id }],
     });
-    const mesh = scene.children[0]?.children[0];
+    const container = scene.children[0] as THREE.Group;
+    const mesh = container.children[0]?.children[0];
     if (!(mesh instanceof THREE.InstancedMesh) || !(mesh.material instanceof THREE.MeshBasicMaterial)) {
       throw new Error("Expected an instanced orbit mesh");
     }
@@ -39,7 +40,7 @@ describe("Orbit Dots", () => {
     expect(meshDispose).toHaveBeenCalledOnce();
     expect(geometryDispose).toHaveBeenCalledOnce();
     expect(materialDispose).toHaveBeenCalledOnce();
-    const replacement = scene.children[0]?.children[0];
+    const replacement = container.children[0]?.children[0];
     if (!(replacement instanceof THREE.InstancedMesh)) throw new Error("Expected regenerated orbit mesh");
     expect(replacement.count).toBe(12);
     runtime.dispose();

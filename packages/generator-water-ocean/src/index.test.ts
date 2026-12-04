@@ -121,19 +121,20 @@ describe("water and ocean", () => {
       stage: { size: [10, 10], fps: 60, background: "#000000" },
       elements: [{ id: "water", definition: "water-ocean", params: {} }],
     });
-    const mesh = scene.children[0] as THREE.Mesh;
+    const container = scene.children[0] as THREE.Group;
+    const mesh = container.children[0] as THREE.Mesh;
     const material = mesh.material as THREE.ShaderMaterial;
     const texture = material.uniforms.uHeightMap.value as THREE.DataTexture;
     const geometryDispose = vi.spyOn(mesh.geometry, "dispose");
     const materialDispose = vi.spyOn(material, "dispose");
     const textureDispose = vi.spyOn(texture, "dispose");
     runtime.setElementParams("water", { size: 600, waveHeight: 11, waterColor: "#ff0000" });
-    expect(scene.children[0]).toBe(mesh);
+    expect(container.children[0]).toBe(mesh);
     expect(mesh.scale.x).toBe(600);
     expect(material.uniforms.uWaveHeight.value).toBe(11);
     expect(material.uniforms.uWaterColor.value.getHexString()).toBe("ff0000");
     runtime.setElementParams("water", { resolution: 64 });
-    expect(scene.children[0]).not.toBe(mesh);
+    expect(container.children[0]).not.toBe(mesh);
     expect(geometryDispose).toHaveBeenCalledOnce();
     expect(materialDispose).toHaveBeenCalledOnce();
     expect(textureDispose).toHaveBeenCalledOnce();
@@ -168,13 +169,13 @@ describe("water and ocean", () => {
     runtime.clock.set(2);
     runtime.update();
     expect(runtime.ctx.mode).toBe("offline");
-    expect((((scene.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms.uHeightMap.value.image.data as Float32Array)[0]).toBe(2);
+    expect(((((scene.children[0] as THREE.Group).children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms.uHeightMap.value.image.data as Float32Array)[0]).toBe(2);
     const evaluator = new ScoreEvaluator({ score, composition, registry, context: runtime.ctx });
     function seek(t: number): number[] {
       runtime.applyScore(evaluator, t);
       runtime.clock.set(t);
       runtime.update();
-      const uniforms = ((scene.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms;
+      const uniforms = (((scene.children[0] as THREE.Group).children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms;
       return [uniforms.uTime.value, uniforms.uWaveHeight.value, uniforms.uHeightMap.value.image.data[0]];
     }
     const first = seek(3);

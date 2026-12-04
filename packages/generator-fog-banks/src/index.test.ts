@@ -95,13 +95,14 @@ describe("fog banks", () => {
       stage: { size: [10, 10], fps: 60, background: "#000000" },
       elements: [{ id: "fog", definition: "fog-banks", params: { bankCount: 2 } }],
     });
-    const root = scene.children[0] as THREE.InstancedMesh;
+    const container = scene.children[0] as THREE.Group;
+    const root = container.children[0] as THREE.InstancedMesh;
     const material = root.material as THREE.ShaderMaterial;
     const meshDispose = vi.spyOn(root, "dispose");
     const geometryDispose = vi.spyOn(root.geometry, "dispose");
     const materialDispose = vi.spyOn(material, "dispose");
     runtime.setElementParams("fog", { density: 0.8, softness: 0.2, turbulence: 0.9, color: "#ff0000" });
-    expect(scene.children[0]).toBe(root);
+    expect(container.children[0]).toBe(root);
     expect(material.uniforms.uDensity.value).toBe(0.8);
     expect(material.uniforms.uSoftness.value).toBe(0.2);
     expect(material.uniforms.uTurbulence.value).toBe(0.9);
@@ -110,7 +111,7 @@ describe("fog banks", () => {
     expect(meshDispose).toHaveBeenCalledOnce();
     expect(geometryDispose).toHaveBeenCalledOnce();
     expect(materialDispose).toHaveBeenCalledOnce();
-    const replacement = scene.children[0] as THREE.InstancedMesh;
+    const replacement = container.children[0] as THREE.InstancedMesh;
     expect(replacement.count).toBe(5);
     runtime.dispose();
     expect(scene.children).toHaveLength(0);
@@ -139,7 +140,7 @@ describe("fog banks", () => {
       runtime.applyScore(evaluator, t);
       runtime.clock.set(t);
       runtime.update();
-      const root = scene.children[0] as THREE.InstancedMesh;
+      const root = (scene.children[0] as THREE.Group).children[0] as THREE.InstancedMesh;
       return {
         density: (root.material as THREE.ShaderMaterial).uniforms.uDensity.value,
         matrices: matrices(root),

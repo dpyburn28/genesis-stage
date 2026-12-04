@@ -2454,12 +2454,12 @@ async function exportScore(): Promise<void> {
     status("Offline export requires a whole-second score of 30–180 seconds.");
     return;
   }
+  const snapshot = structuredClone(inputs);
   const [exportWidth, exportHeight] = snapshot.composition.stage.size;
   if (canvas.width !== exportWidth || canvas.height !== exportHeight) {
     status(`Offline export requires a ${exportWidth}×${exportHeight} stage.`);
     return;
   }
-  const snapshot = structuredClone(inputs);
   let versions: Record<string, string>;
   try { versions = scorePackageVersions(snapshot); }
   catch (error) { status(`Cannot export score: ${describeError(error)}`); return; }

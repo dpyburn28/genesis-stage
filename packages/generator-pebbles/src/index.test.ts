@@ -28,7 +28,8 @@ describe("pebbles", () => {
       stage: { size: [10, 10], fps: 60, background: "#000000" },
       elements: [{ id: "stones", definition: "pebbles", params: { count: 3 } }],
     });
-    const mesh = scene.children[0] as THREE.InstancedMesh;
+    const container = scene.children[0] as THREE.Group;
+    const mesh = container.children[0] as THREE.InstancedMesh;
     const geometryDispose = vi.spyOn(mesh.geometry, "dispose");
     const material = mesh.material as THREE.MeshStandardMaterial;
     const materialDispose = vi.spyOn(material, "dispose");

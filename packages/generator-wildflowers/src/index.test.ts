@@ -118,7 +118,8 @@ describe("wildflowers", () => {
       stage: { size: [10, 10], fps: 60, background: "#000000" },
       elements: [{ id: "flowers", definition: "wildflowers", params: { count: 3 } }],
     });
-    const root = scene.children[0] as THREE.Group;
+    const container = scene.children[0] as THREE.Group;
+    const root = container.children[0] as THREE.Group;
     const stems = root.children[0] as THREE.InstancedMesh;
     const blooms = root.children[1] as THREE.InstancedMesh;
     const disposals = [
@@ -157,14 +158,14 @@ describe("wildflowers", () => {
     runtime.applyScore(evaluator, 3);
     runtime.clock.set(3);
     runtime.update();
-    const first = matrixAt((scene.children[0] as THREE.Group).children[1] as THREE.InstancedMesh);
+    const first = matrixAt(((scene.children[0] as THREE.Group).children[0] as THREE.Group).children[1] as THREE.InstancedMesh);
     runtime.applyScore(evaluator, 8);
     runtime.clock.set(8);
     runtime.update();
     runtime.applyScore(evaluator, 3);
     runtime.clock.set(3);
     runtime.update();
-    expect(matrixAt((scene.children[0] as THREE.Group).children[1] as THREE.InstancedMesh)).toEqual(first);
+    expect(matrixAt(((scene.children[0] as THREE.Group).children[0] as THREE.Group).children[1] as THREE.InstancedMesh)).toEqual(first);
     evaluator.dispose();
     runtime.dispose();
   });
