@@ -31,6 +31,8 @@
     { "path": "./packages/rig-drift" },
     { "path": "./packages/rig-three-point" },
     { "path": "./packages/rig-ambient-hemi" },
+    { "path": "./packages/modulator-noise" },
+    { "path": "./packages/modulator-envelope" },
     { "path": "./packages/simulation-sand" }
   ]
 }

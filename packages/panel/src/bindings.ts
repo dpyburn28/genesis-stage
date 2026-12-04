@@ -122,6 +122,20 @@ export function renderBindingsControls(
           });
           lbl.append(input);
           card.append(lbl);
+        } else if (descriptor.type === "enum") {
+          const lbl = document.createElement("label");
+          lbl.textContent = descriptor.label ?? key;
+          const select = document.createElement("select");
+          for (const opt of descriptor.options) select.append(new Option(opt, opt));
+          select.value = String(resolvedParams[key] ?? descriptor.default);
+          select.disabled = disabled;
+          select.addEventListener("change", () => {
+            const next = structuredClone(bindings);
+            next[index].modulator.params = { ...next[index].modulator.params, [key]: select.value };
+            options.onChange(next);
+          });
+          lbl.append(select);
+          card.append(lbl);
         }
       }
     }
