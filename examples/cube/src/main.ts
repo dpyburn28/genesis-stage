@@ -145,46 +145,49 @@ const cleanViewButton = requireElement(document.querySelector<HTMLButtonElement>
 const startRecordingButton = requireElement(document.querySelector<HTMLButtonElement>("#start-recording"), "#start-recording");
 const stopRecordingButton = requireElement(document.querySelector<HTMLButtonElement>("#stop-recording"), "#stop-recording");
 
+const definitions: RegisteredDefinition[] = [
+  fieldWind,
+  fieldTurbulence,
+  fieldDensity,
+  terrain,
+  sun,
+  skyTemperate,
+  skyDesert,
+  skyAtmosphere,
+  scatter,
+  grass,
+  windSway,
+  snowLayer,
+  emissivePulseLayer,
+  colorTintLayer,
+  wildflowers,
+  rain,
+  fireflies,
+  fogBanks,
+  waterOcean,
+  rockFormations,
+  flockingBirds,
+  tree,
+  orbitDots,
+  sproutPatch,
+  colorGain,
+  feedbackTrail,
+  dither,
+  datamosh,
+  colorGrade,
+  bloom,
+  lfoModulator,
+  noiseModulator,
+  envelopeModulator,
+  orbitRig,
+  pathRig,
+  driftRig,
+  threePointRig,
+  ambientHemiRig,
+  sand,
+];
 const registry = new DefinitionRegistry();
-registry.register(fieldWind);
-registry.register(fieldTurbulence);
-registry.register(fieldDensity);
-registry.register(terrain);
-registry.register(sun);
-registry.register(skyTemperate);
-registry.register(skyDesert);
-registry.register(skyAtmosphere);
-registry.register(scatter);
-registry.register(grass);
-registry.register(windSway);
-registry.register(snowLayer);
-registry.register(emissivePulseLayer);
-registry.register(colorTintLayer);
-registry.register(wildflowers);
-registry.register(rain);
-registry.register(fireflies);
-registry.register(fogBanks);
-registry.register(waterOcean);
-registry.register(rockFormations);
-registry.register(flockingBirds);
-registry.register(tree);
-registry.register(orbitDots);
-registry.register(sproutPatch);
-registry.register(colorGain);
-registry.register(feedbackTrail);
-registry.register(dither);
-registry.register(datamosh);
-registry.register(colorGrade);
-registry.register(bloom);
-registry.register(lfoModulator);
-registry.register(noiseModulator);
-registry.register(envelopeModulator);
-registry.register(orbitRig);
-registry.register(pathRig);
-registry.register(driftRig);
-registry.register(threePointRig);
-registry.register(ambientHemiRig);
-registry.register(sand);
+for (const definition of definitions) registry.register(definition);
 const stage = new Stage(canvas, [1920, 1080]);
 stage.scene.background = new Color("#111827");
 const initialCameraPosition = new Vector3(317, 450, 374);
@@ -208,29 +211,7 @@ const runtime = new CompositionRuntime(
   stage.camera,
   stage.renderer,
 );
-const shippedPresets: Preset[] = [
-  ...(fieldWind.presets ?? []),
-  ...(fieldTurbulence.presets ?? []),
-  ...(fieldDensity.presets ?? []),
-  ...(terrain.presets ?? []),
-  ...(sun.presets ?? []),
-  ...(skyTemperate.presets ?? []),
-  ...(skyDesert.presets ?? []),
-  ...(skyAtmosphere.presets ?? []),
-  ...(scatter.presets ?? []),
-  ...(grass.presets ?? []),
-  ...(windSway.presets ?? []),
-  ...(wildflowers.presets ?? []),
-  ...(rain.presets ?? []),
-  ...(fireflies.presets ?? []),
-  ...(fogBanks.presets ?? []),
-  ...(waterOcean.presets ?? []),
-  ...(rockFormations.presets ?? []),
-  ...(flockingBirds.presets ?? []),
-  ...(tree.presets ?? []),
-  ...(colorGrade.presets ?? []),
-  ...(bloom.presets ?? []),
-];
+const shippedPresets: Preset[] = definitions.flatMap((definition) => definition.presets ?? []);
 
 const store = createProjectStore();
 let projectPresets: PresetFile[] = [];
@@ -2724,49 +2705,28 @@ async function openProject(): Promise<boolean> {
   }
 }
 
+function appendDefinitionOptions(
+  select: HTMLSelectElement,
+  options: readonly RegisteredDefinition[],
+): void {
+  select.replaceChildren();
+  for (const definition of options) {
+    select.append(new Option(`${definition.id} · ${definition.title}`, definition.id));
+  }
+}
+
+function definitionsForRole(role: "effect" | "rig"): RegisteredDefinition[] {
+  return definitions.filter((definition) => !("members" in definition) && definition.role === role);
+}
+
 function initializeElementDefinitions(): void {
-  const definitions: RegisteredDefinition[] = [
-    fieldWind,
-    fieldTurbulence,
-    fieldDensity,
-    terrain,
-    sun,
-    skyTemperate,
-    skyDesert,
-    skyAtmosphere,
-    scatter,
-    grass,
-    wildflowers,
-    rain,
-    fireflies,
-    fogBanks,
-    waterOcean,
-    rockFormations,
-    flockingBirds,
-    tree,
-    orbitDots,
-    sproutPatch,
-    sand,
-  ];
-  addDefinitionSelect.replaceChildren();
-  for (const definition of definitions) {
-    const option = document.createElement("option");
-    option.value = definition.id;
-    option.textContent = `${definition.id} · ${definition.title}`;
-    addDefinitionSelect.append(option);
-  }
-  for (const definition of [dither, datamosh, colorGrade, bloom]) {
-    const option = document.createElement("option");
-    option.value = definition.id;
-    option.textContent = `${definition.id} · ${definition.title}`;
-    addEffectDefinitionSelect.append(option);
-  }
-  for (const definition of [orbitRig, pathRig, driftRig, threePointRig, ambientHemiRig]) {
-    const option = document.createElement("option");
-    option.value = definition.id;
-    option.textContent = `${definition.id} · ${definition.title}`;
-    addRigDefinitionSelect.append(option);
-  }
+  appendDefinitionOptions(addDefinitionSelect, definitions.filter((definition) =>
+    "members" in definition
+      || definition.role === "generator"
+      || definition.role === "field"
+      || definition.role === "simulation"));
+  appendDefinitionOptions(addEffectDefinitionSelect, definitionsForRole("effect"));
+  appendDefinitionOptions(addRigDefinitionSelect, definitionsForRole("rig"));
 }
 
 function createElementId(definitionId: string): string {
