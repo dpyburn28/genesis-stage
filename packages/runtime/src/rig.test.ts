@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { defineEffect, defineGenerator, defineRig, defineSimulation, type CompositionFile, type ScoreFile, type VariationFile } from "@gen-stage/contract";
+import { defineEffect, defineGenerator, defineModulator, defineRig, defineSimulation, type CompositionFile, type ScoreFile, type VariationFile } from "@gen-stage/contract";
 import { orbitRig } from "@gen-stage/rig-orbit";
 import { pathRig } from "@gen-stage/rig-path";
 import { driftRig } from "@gen-stage/rig-drift";
@@ -317,6 +317,61 @@ describe("camera rigs", () => {
     simCounter = 0;
     runtime.restoreCheckpoint(evaluator, checkpoint!);
     expect(simCounter).toBe(42);
+    evaluator.dispose();
+    runtime.dispose();
+  });
+
+  it("supports vector modulators in both live runtime and ScoreEvaluator", () => {
+    const registry = new DefinitionRegistry();
+    let latestVec: number[] = [];
+    registry.register(defineGenerator<{ offset: number[] }, null>({
+      id: "gen.vec",
+      apiVersion: 1,
+      title: "Vec",
+      version: "1.0.0",
+      role: "generator",
+      schema: {
+        offset: { type: "vector", default: [0, 0, 0], size: 3, effect: "uniform" },
+      },
+      generate: () => null,
+      create: () => ({
+        root: new THREE.Group(),
+        setParams(changed) { if (changed.offset) latestVec = changed.offset; },
+        dispose() {},
+      }),
+    }));
+    registry.register(defineModulator<Record<string, never>>({
+      id: "mod.vec3",
+      apiVersion: 1,
+      title: "Vec3",
+      version: "1.0.0",
+      role: "modulator",
+      schema: {},
+      create: () => ({
+        value: (t) => [t, t * 0.5, 1],
+        dispose() {},
+      }),
+    }));
+    const composition: CompositionFile = {
+      format: "composition", version: 1, id: "vec-comp", title: "Vec", seed: 1,
+      stage: { size: [10, 10], fps: 10, background: "#000000" },
+      elements: [{ id: "el", definition: "gen.vec" }],
+      bindings: [{ modulator: { definition: "mod.vec3" }, target: "el.offset", range: [0, 10] }],
+    };
+    const runtime = new CompositionRuntime(registry, new THREE.Scene(), new THREE.PerspectiveCamera(), null);
+    runtime.load(composition);
+    runtime.clock.set(0.5);
+    runtime.update();
+    expect(latestVec).toEqual([5, 2.5, 10]);
+
+    const evaluator = new ScoreEvaluator({
+      score: { format: "score", version: 1, id: "s", base: { composition: "vec-comp" }, duration: 2, tracks: [], cues: [] },
+      composition,
+      registry,
+      context: runtime.ctx,
+    });
+    const evaluated = evaluator.evaluate(0.5);
+    expect(evaluated.composition.elements[0].params?.offset).toEqual([5, 2.5, 10]);
     evaluator.dispose();
     runtime.dispose();
   });

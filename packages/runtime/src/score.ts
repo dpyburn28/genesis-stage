@@ -35,6 +35,7 @@ export const lfoModulator = defineModulator<{ rate: number; phase: number }>({
 });
 
 type NumericDescriptor = Extract<ParamDescriptor, { type: "number" | "integer" | "seed" }>;
+type AutomatableDescriptor = NumericDescriptor | Extract<ParamDescriptor, { type: "vector" }>;
 
 export const STAGE_CAMERA_TARGETS: Readonly<Record<string, NumericDescriptor>> = {
   "stageCamera.fov": { type: "number", default: 60, min: 1, max: 179, effect: "uniform" },
@@ -55,8 +56,8 @@ type Driver = {
   target: string;
   entryId: string;
   parameter: string;
-  descriptor: NumericDescriptor;
-  value(t: number): number;
+  descriptor: AutomatableDescriptor;
+  value(t: number): number | number[];
 };
 
 function entries(composition: CompositionFile): Entry[] {
@@ -192,12 +193,12 @@ export class ScoreEvaluator {
       }
     }
     const driverTargets = new Set<string>();
-    const targetFor = (path: string) => {
+    const targetFor = (path: string, allowVector = false) => {
       const cameraDescriptor = STAGE_CAMERA_TARGETS[path];
       if (cameraDescriptor) {
         if (driverTargets.has(path)) throw new Error(`Multiple drivers for "${path}"`);
         driverTargets.add(path);
-        return { entryId: STAGE_CAMERA_ENTRY_ID, parameter: path.slice("stageCamera.".length), descriptor: cameraDescriptor };
+        return { entryId: STAGE_CAMERA_ENTRY_ID, parameter: path.slice("stageCamera.".length), descriptor: cameraDescriptor as AutomatableDescriptor };
       }
       const separator = path.lastIndexOf(".");
       const entryId = path.slice(0, separator);
@@ -208,22 +209,25 @@ export class ScoreEvaluator {
       }
       const definition = options.registry.require(entry.definition);
       const descriptor = (definition.schema as Schema)[parameter];
-      if (!descriptor || (descriptor.type !== "number" && descriptor.type !== "integer" && descriptor.type !== "seed")) {
+      const isScalar = descriptor && (descriptor.type === "number" || descriptor.type === "integer" || descriptor.type === "seed");
+      const isVector = allowVector && descriptor?.type === "vector";
+      if (!isScalar && !isVector) {
         throw new Error(`Automation target "${path}" must be numeric`);
       }
       if (descriptor.automatable === false) throw new Error(`Automation target "${path}" is not automatable`);
       if (driverTargets.has(path)) throw new Error(`Multiple drivers for "${path}"`);
       driverTargets.add(path);
-      return { entryId, parameter, descriptor };
+      return { entryId, parameter, descriptor: descriptor as AutomatableDescriptor };
     };
     try {
       for (const track of this.score.tracks) {
-        const target = targetFor(track.target);
-        for (const key of track.keys) numericValue(key[1], target.descriptor, track.target);
+        const target = targetFor(track.target, false);
+        const scalarDesc = target.descriptor as NumericDescriptor;
+        for (const key of track.keys) numericValue(key[1], scalarDesc, track.target);
         this.drivers.push({ target: track.target, ...target, value: (t) => evaluateScoreKeys(track.keys, t) });
       }
       for (const binding of this.base.bindings ?? []) {
-        this.addBinding(binding, targetFor, options.registry, { ...options.context, resources: this.resources });
+        this.addBinding(binding, (path) => targetFor(path, true), options.registry, { ...options.context, resources: this.resources });
       }
     } catch (error) {
       for (const modulator of this.modulators.reverse()) modulator.dispose();
@@ -234,7 +238,7 @@ export class ScoreEvaluator {
 
   private addBinding(
     binding: ModulatorBinding,
-    targetFor: (path: string) => { entryId: string; parameter: string; descriptor: NumericDescriptor },
+    targetFor: (path: string) => { entryId: string; parameter: string; descriptor: AutomatableDescriptor },
     registry: DefinitionRegistry,
     context: Context,
   ): void {
@@ -256,7 +260,7 @@ export class ScoreEvaluator {
     const instance = definition.create(context, resolveModulatorParams(params, definition.schema as Schema));
     this.modulators.push(instance);
     const range = binding.range;
-    if (range) {
+    if (range && target.descriptor.type !== "vector") {
       numericValue(range[0], target.descriptor, binding.target);
       numericValue(range[1], target.descriptor, binding.target);
     }
@@ -264,6 +268,20 @@ export class ScoreEvaluator {
       target: binding.target, ...target,
       value: (t) => {
         const value = instance.value(t);
+        if (target.descriptor.type === "vector") {
+          const size = target.descriptor.size;
+          const parts = typeof value === "number" ? Array.from({ length: size }, () => value) : value;
+          if (!Array.isArray(parts) || parts.length !== size || !parts.every((v) => typeof v === "number" && Number.isFinite(v))) {
+            throw new Error(`Modulator for "${binding.target}" must return a finite vector of size ${size}`);
+          }
+          if (range) {
+            return parts.map((v) => {
+              if (v < 0 || v > 1) throw new Error(`Modulator for "${binding.target}" must return 0..1`);
+              return range[0] + (range[1] - range[0]) * v;
+            });
+          }
+          return parts;
+        }
         if (typeof value !== "number" || !Number.isFinite(value)) {
           throw new Error(`Modulator for "${binding.target}" must return a finite scalar`);
         }
@@ -295,7 +313,15 @@ export class ScoreEvaluator {
     }, (definition) => this.registry.get(definition)?.schema as Schema | undefined);
     const targets = new Map(entries(resolved.composition).map((entry) => [entry.id, entry]));
     for (const driver of this.drivers) {
-      const evaluated = numericValue(driver.value(t), driver.descriptor, driver.target);
+      const rawEvaluated = driver.value(t);
+      if (driver.descriptor.type === "vector") {
+        const entry = targets.get(driver.entryId);
+        if (entry && Array.isArray(rawEvaluated)) {
+          entry.params = { ...entry.params, [driver.parameter]: rawEvaluated };
+        }
+        continue;
+      }
+      const evaluated = numericValue(rawEvaluated as number, driver.descriptor, driver.target);
       if (driver.entryId === STAGE_CAMERA_ENTRY_ID) {
         const camera = (resolved.composition.camera ??= {});
         if (driver.parameter === "fov" || driver.parameter === "near" || driver.parameter === "far" || driver.parameter === "zoom") {

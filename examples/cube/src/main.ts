@@ -23,7 +23,7 @@ import { pathRig } from "@gen-stage/rig-path";
 import { driftRig } from "@gen-stage/rig-drift";
 import { sand } from "@gen-stage/simulation-sand";
 import { renderBindingsControls, renderCameraControls, renderPanel, renderStageControls } from "@gen-stage/panel";
-import type { BindingTargetOption, CameraConstraints, CameraLookAtMode, CameraState } from "@gen-stage/panel";
+import type { BindingTargetOption, CameraConstraints, CameraLookAtMode, CameraState, ModulatorOption } from "@gen-stage/panel";
 import { createProjectStore } from "./desktop-store";
 import type { Recorder, RecorderOutput } from "@gen-stage/runtime";
 import {
@@ -1735,19 +1735,31 @@ function rebuildPanel(): void {
       })));
     }
   }
-  const bindingTargets: BindingTargetOption[] = scoreTargets(
-    { ...baseComposition, bindings: undefined },
-    registry,
-  ).map(({ path, descriptor }) => ({
-    path,
-    label: path,
-    min: "min" in descriptor ? descriptor.min : undefined,
-    max: "max" in descriptor ? descriptor.max : undefined,
-    defaultValue: typeof descriptor.default === "number" ? descriptor.default : undefined,
-  }));
+  const bindingTargets: BindingTargetOption[] = [
+    ...scoreTargets({ ...baseComposition, bindings: undefined }, registry).map(({ path, descriptor }) => ({
+      path,
+      label: path,
+      min: "min" in descriptor ? descriptor.min : undefined,
+      max: "max" in descriptor ? descriptor.max : undefined,
+      defaultValue: typeof descriptor.default === "number" ? descriptor.default : undefined,
+    })),
+    ...scoreEntries(baseComposition).flatMap(({ id, definition }) => {
+      const schema = registry.require(definition).schema as Schema;
+      return Object.entries(schema).flatMap(([key, descriptor]) => {
+        if (descriptor.type !== "vector" || descriptor.automatable === false) return [];
+        const path = `${id}.${key}`;
+        return [{ path, label: `${path} (vec${descriptor.size})`, min: -100, max: 100 }];
+      });
+    }),
+  ];
+  const modulatorOptions: ModulatorOption[] = registry.list()
+    .filter((def): def is Exclude<RegisteredDefinition, { members: unknown }> & { role: "modulator" } =>
+      !("members" in def) && def.role === "modulator")
+    .map((def) => ({ id: def.id, title: def.title, schema: def.schema as Schema }));
   renderBindingsControls(bindingsPanel, {
     bindings: baseComposition.bindings ?? [],
     targets: bindingTargets,
+    modulators: modulatorOptions,
     disabled: Boolean(activeVariation || scorePlayer || scoreBusy),
     onChange(next) {
       editBaseComposition((draft) => {

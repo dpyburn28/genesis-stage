@@ -77,6 +77,10 @@ export class DefinitionRegistry {
     this.definitions.clear();
     this.revision += 1;
   }
+
+  list(): RegisteredDefinition[] {
+    return [...this.definitions.values()];
+  }
 }
 
 export class PerformanceClock {
@@ -259,13 +263,14 @@ interface LoadedRig {
 }
 
 type NumericDescriptor = Extract<ParamDescriptor, { type: "number" | "integer" | "seed" }>;
+type AutomatableDescriptor = NumericDescriptor | Extract<ParamDescriptor, { type: "vector" }>;
 
 interface LoadedBinding {
   target: string;
   entryId: string;
   parameter: string;
   kind: "element" | "layer" | "effect" | "rig" | "stageCamera";
-  descriptor: NumericDescriptor;
+  descriptor: AutomatableDescriptor;
   instance: { value(t: number): number | number[]; dispose(): void };
   range?: [number, number];
 }
@@ -511,7 +516,9 @@ export class CompositionRuntime {
     let entryId = "";
     let parameter = "";
     let kind: LoadedBinding["kind"] | undefined;
-    let descriptor: NumericDescriptor | undefined;
+    let descriptor: AutomatableDescriptor | undefined;
+    const isModTarget = (desc: ParamDescriptor | undefined): desc is AutomatableDescriptor =>
+      Boolean(desc && (desc.type === "number" || desc.type === "integer" || desc.type === "seed" || desc.type === "vector"));
 
     if (binding.target.startsWith("stageCamera.")) {
       const desc = STAGE_CAMERA_TARGETS[binding.target];
@@ -528,7 +535,7 @@ export class CompositionRuntime {
       const element = this.loaded.get(entryId);
       if (element) {
         const desc = (element.definition.schema as Schema)[parameter];
-        if (desc && (desc.type === "number" || desc.type === "integer" || desc.type === "seed")) {
+        if (isModTarget(desc)) {
           kind = "element";
           descriptor = desc;
         }
@@ -538,7 +545,7 @@ export class CompositionRuntime {
           const layer = el.layers.find((l) => l.id === entryId);
           if (layer) {
             const desc = (layer.definition.schema as Schema)[parameter];
-            if (desc && (desc.type === "number" || desc.type === "integer" || desc.type === "seed")) {
+            if (isModTarget(desc)) {
               kind = "layer";
               descriptor = desc;
             }
@@ -550,7 +557,7 @@ export class CompositionRuntime {
         const effect = this.effects.find((e) => e.id === entryId);
         if (effect) {
           const desc = (effect.definition.schema as Schema)[parameter];
-          if (desc && (desc.type === "number" || desc.type === "integer" || desc.type === "seed")) {
+          if (isModTarget(desc)) {
             kind = "effect";
             descriptor = desc;
           }
@@ -560,7 +567,7 @@ export class CompositionRuntime {
         const rig = this.rigs.find((r) => r.id === entryId);
         if (rig) {
           const desc = (rig.definition.schema as Schema)[parameter];
-          if (desc && (desc.type === "number" || desc.type === "integer" || desc.type === "seed")) {
+          if (isModTarget(desc)) {
             kind = "rig";
             descriptor = desc;
           }
@@ -586,18 +593,31 @@ export class CompositionRuntime {
   private applyLiveBindings(): void {
     for (const binding of this.bindings) {
       const raw = binding.instance.value(this.clock.t);
-      if (typeof raw !== "number" || !Number.isFinite(raw)) continue;
-      let value = binding.range
-        ? binding.range[0] + (binding.range[1] - binding.range[0]) * raw
-        : raw;
-      if ("min" in binding.descriptor && binding.descriptor.min !== undefined) {
-        value = Math.max(binding.descriptor.min, value);
-      }
-      if ("max" in binding.descriptor && binding.descriptor.max !== undefined) {
-        value = Math.min(binding.descriptor.max, value);
-      }
-      if (binding.descriptor.type === "integer" || binding.descriptor.type === "seed") {
-        value = Math.round(value);
+      let value: number | number[];
+      if (binding.descriptor.type === "vector") {
+        const size = binding.descriptor.size;
+        const parts = typeof raw === "number" ? Array.from({ length: size }, () => raw) : raw;
+        if (!Array.isArray(parts) || parts.length !== size || !parts.every((v) => typeof v === "number" && Number.isFinite(v))) {
+          continue;
+        }
+        value = binding.range
+          ? parts.map((v) => binding.range![0] + (binding.range![1] - binding.range![0]) * v)
+          : parts;
+      } else {
+        if (typeof raw !== "number" || !Number.isFinite(raw)) continue;
+        let scalar = binding.range
+          ? binding.range[0] + (binding.range[1] - binding.range[0]) * raw
+          : raw;
+        if ("min" in binding.descriptor && binding.descriptor.min !== undefined) {
+          scalar = Math.max(binding.descriptor.min, scalar);
+        }
+        if ("max" in binding.descriptor && binding.descriptor.max !== undefined) {
+          scalar = Math.min(binding.descriptor.max, scalar);
+        }
+        if (binding.descriptor.type === "integer" || binding.descriptor.type === "seed") {
+          scalar = Math.round(scalar);
+        }
+        value = scalar;
       }
 
       if (binding.kind === "element") {
@@ -629,7 +649,7 @@ export class CompositionRuntime {
         if (!rig || this.rigPaused) continue;
         rig.params[binding.parameter] = value;
         rig.instance.setParams?.({ [binding.parameter]: value });
-      } else if (binding.kind === "stageCamera") {
+      } else if (binding.kind === "stageCamera" && typeof value === "number") {
         if (this.camera instanceof THREE.PerspectiveCamera) {
           if (binding.parameter === "fov" && value > 0 && value < 180) {
             this.camera.fov = value;

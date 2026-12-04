@@ -16,7 +16,7 @@ export type {
 export { renderStageControls } from "./stage";
 export type { StageControlsController, StageControlsOptions, StageSettingsState } from "./stage";
 export { renderBindingsControls } from "./bindings";
-export type { BindingTargetOption, BindingsControlsOptions } from "./bindings";
+export type { BindingTargetOption, BindingsControlsOptions, ModulatorOption } from "./bindings";
 
 export interface PanelEntry {
   id: string;
