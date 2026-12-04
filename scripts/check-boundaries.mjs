@@ -27,6 +27,8 @@ const packageRoots = [
   "packages/generator-sprout-patch",
   "packages/effect-dither",
   "packages/effect-datamosh",
+  "packages/effect-color-grade",
+  "packages/effect-bloom",
   "packages/rig-orbit",
   "packages/rig-path",
   "packages/rig-drift",
@@ -79,6 +81,10 @@ for (const packageRoot of packageRoots) {
     if (packageRoot.startsWith("packages/simulation-") && !file.endsWith(".test.ts")
       && /from\s+["']@gen-stage\/(runtime|panel|studio)/.test(source)) {
       failures.push(`${path.relative(root, file)}: simulation imports a runtime package`);
+    }
+    if (packageRoot.startsWith("packages/effect-") && !file.endsWith(".test.ts")
+      && /from\s+["']@gen-stage\/(runtime|panel|studio)/.test(source)) {
+      failures.push(`${path.relative(root, file)}: effect imports a runtime package`);
     }
   }
 }

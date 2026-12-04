@@ -20,6 +20,8 @@ import { orbitDots } from "@gen-stage/generator-orbit-dots";
 import { sproutPatch } from "@gen-stage/generator-sprout-patch";
 import { dither } from "@gen-stage/effect-dither";
 import { datamosh } from "@gen-stage/effect-datamosh";
+import { colorGrade } from "@gen-stage/effect-color-grade";
+import { bloom } from "@gen-stage/effect-bloom";
 import { orbitRig } from "@gen-stage/rig-orbit";
 import { pathRig } from "@gen-stage/rig-path";
 import { driftRig } from "@gen-stage/rig-drift";
@@ -172,6 +174,8 @@ registry.register(colorGain);
 registry.register(feedbackTrail);
 registry.register(dither);
 registry.register(datamosh);
+registry.register(colorGrade);
+registry.register(bloom);
 registry.register(lfoModulator);
 registry.register(noiseModulator);
 registry.register(envelopeModulator);
@@ -224,6 +228,8 @@ const shippedPresets: Preset[] = [
   ...(rockFormations.presets ?? []),
   ...(flockingBirds.presets ?? []),
   ...(tree.presets ?? []),
+  ...(colorGrade.presets ?? []),
+  ...(bloom.presets ?? []),
 ];
 
 const store = createProjectStore();
@@ -2749,7 +2755,7 @@ function initializeElementDefinitions(): void {
     option.textContent = `${definition.id} · ${definition.title}`;
     addDefinitionSelect.append(option);
   }
-  for (const definition of [dither, datamosh]) {
+  for (const definition of [dither, datamosh, colorGrade, bloom]) {
     const option = document.createElement("option");
     option.value = definition.id;
     option.textContent = `${definition.id} · ${definition.title}`;

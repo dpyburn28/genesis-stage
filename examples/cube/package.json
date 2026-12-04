@@ -26,6 +26,8 @@
     "@gen-stage/generator-sprout-patch": "0.1.0",
     "@gen-stage/effect-dither": "0.1.0",
     "@gen-stage/effect-datamosh": "0.1.0",
+    "@gen-stage/effect-color-grade": "0.1.0",
+    "@gen-stage/effect-bloom": "0.1.0",
     "@gen-stage/panel": "0.1.0",
     "@gen-stage/project-store": "0.1.0",
     "three": "^0.180.0"

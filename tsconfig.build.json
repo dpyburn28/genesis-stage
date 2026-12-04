@@ -28,6 +28,8 @@
     { "path": "./packages/generator-sprout-patch" },
     { "path": "./packages/effect-dither" },
     { "path": "./packages/effect-datamosh" },
+    { "path": "./packages/effect-color-grade" },
+    { "path": "./packages/effect-bloom" },
     { "path": "./packages/rig-orbit" },
     { "path": "./packages/rig-path" },
     { "path": "./packages/rig-drift" },

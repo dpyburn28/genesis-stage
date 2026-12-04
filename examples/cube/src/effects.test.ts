@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { dither } from "@gen-stage/effect-dither";
 import { datamosh } from "@gen-stage/effect-datamosh";
+import { colorGrade } from "@gen-stage/effect-color-grade";
+import { bloom } from "@gen-stage/effect-bloom";
 import { CompositionRuntime, DefinitionRegistry } from "@gen-stage/runtime";
 import type { CompositionFile } from "@gen-stage/contract";
 
@@ -37,5 +39,27 @@ describe("ported effects", () => {
     expect(runtime.deterministic).toBe(false);
     runtime.setEffectParams("mosh", { spawnRate: 0.5 });
     runtime.dispose();
+  });
+
+  it("allows color-grade and bloom in scored and offline rendering", () => {
+    const registry = new DefinitionRegistry();
+    registry.register(colorGrade);
+    registry.register(bloom);
+    const scene: CompositionFile = {
+      ...composition,
+      effects: [
+        { id: "grade", definition: "effect.color-grade" },
+        { id: "glow", definition: "effect.bloom", mix: 0.75 },
+      ],
+    };
+
+    for (const mode of ["scored", "offline"] as const) {
+      const runtime = new CompositionRuntime(registry, new THREE.Scene(), new THREE.Camera(), null);
+      runtime.load(scene, [], mode);
+      expect(runtime.deterministic).toBe(true);
+      expect(() => runtime.setEffectParams("grade", { exposure: 0.5 })).not.toThrow();
+      expect(() => runtime.setEffectParams("glow", { intensity: 1.2 })).not.toThrow();
+      runtime.dispose();
+    }
   });
 });
