@@ -17,6 +17,12 @@ export { renderStageControls } from "./stage";
 export type { StageControlsController, StageControlsOptions, StageSettingsState } from "./stage";
 export { renderBindingsControls } from "./bindings";
 export type { BindingTargetOption, BindingsControlsOptions, ModulatorOption } from "./bindings";
+export { renderFieldVisualizerControls } from "./field-visualizer";
+export type {
+  FieldVisualizerControlsController,
+  FieldVisualizerControlsOptions,
+  FieldVisualizerState,
+} from "./field-visualizer";
 
 export interface PanelEntry {
   id: string;
@@ -121,6 +127,122 @@ export function renderSchemaControls(
         });
         container.append(input);
       }
+      continue;
+    }
+
+    if (descriptor.type === "curve") {
+      const rawPoints = Array.isArray(params[key]) ? params[key] : descriptor.default;
+      let points: Array<[number, number]> = (Array.isArray(rawPoints) ? rawPoints : [])
+        .filter((p): p is [number, number] =>
+          Array.isArray(p) && p.length >= 2 && typeof p[0] === "number" && typeof p[1] === "number"
+          && Number.isFinite(p[0]) && Number.isFinite(p[1]))
+        .map(([x, y]) => [x, y]);
+      if (points.length === 0) points = [[0, 0], [1, 1]];
+
+      const wrapper = document.createElement("div");
+      wrapper.className = "panel-curve";
+      const headerRow = document.createElement("div");
+      headerRow.className = "panel-curve-header";
+      const title = document.createElement("span");
+      title.textContent = descriptorLabel(key, descriptor);
+      const addPointBtn = document.createElement("button");
+      addPointBtn.type = "button";
+      addPointBtn.textContent = "+ Point";
+      headerRow.append(title, addPointBtn);
+      wrapper.append(headerRow);
+
+      const svgNS = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(svgNS, "svg");
+      svg.setAttribute("viewBox", "0 0 120 48");
+      svg.setAttribute("class", "panel-curve-svg");
+      const polyline = document.createElementNS(svgNS, "polyline");
+      polyline.setAttribute("fill", "none");
+      polyline.setAttribute("stroke", "#60a5fa");
+      polyline.setAttribute("stroke-width", "1.5");
+      svg.append(polyline);
+      const pointsGroup = document.createElementNS(svgNS, "g");
+      svg.append(pointsGroup);
+      wrapper.append(svg);
+
+      const rowsContainer = document.createElement("div");
+      rowsContainer.className = "panel-curve-rows";
+      wrapper.append(rowsContainer);
+
+      const syncSvg = () => {
+        const sorted = [...points].sort((a, b) => a[0] - b[0]);
+        const ys = sorted.map((p) => p[1]);
+        const minY = Math.min(0, ...ys);
+        const maxY = Math.max(1, ...ys);
+        const spanY = maxY - minY || 1;
+        const mapX = (x: number) => Math.max(0, Math.min(1, x)) * 112 + 4;
+        const mapY = (y: number) => 44 - ((y - minY) / spanY) * 40;
+        polyline.setAttribute("points", sorted.map(([x, y]) => `${mapX(x).toFixed(1)},${mapY(y).toFixed(1)}`).join(" "));
+        pointsGroup.replaceChildren();
+        for (const [x, y] of sorted) {
+          const dot = document.createElementNS(svgNS, "circle");
+          dot.setAttribute("cx", mapX(x).toFixed(1));
+          dot.setAttribute("cy", mapY(y).toFixed(1));
+          dot.setAttribute("r", "2.5");
+          dot.setAttribute("fill", "#93c5fd");
+          pointsGroup.append(dot);
+        }
+      };
+
+      const renderRows = () => {
+        rowsContainer.replaceChildren();
+        points.forEach((pt, idx) => {
+          const row = document.createElement("div");
+          row.className = "panel-curve-row";
+          const xIn = document.createElement("input");
+          xIn.type = "number";
+          xIn.step = "0.05";
+          xIn.min = "0";
+          xIn.max = "1";
+          xIn.value = String(pt[0]);
+          xIn.setAttribute("aria-label", `${descriptorLabel(key, descriptor)} point ${idx + 1} x`);
+          const yIn = document.createElement("input");
+          yIn.type = "number";
+          yIn.step = "0.05";
+          yIn.value = String(pt[1]);
+          yIn.setAttribute("aria-label", `${descriptorLabel(key, descriptor)} point ${idx + 1} y`);
+          const emit = () => {
+            const nx = Number(xIn.value);
+            const ny = Number(yIn.value);
+            if (!Number.isFinite(nx) || !Number.isFinite(ny)) return;
+            points[idx] = [Math.max(0, Math.min(1, nx)), ny];
+            const sorted = [...points].sort((a, b) => a[0] - b[0]);
+            syncSvg();
+            onChange({ [key]: sorted });
+          };
+          xIn.addEventListener("change", emit);
+          yIn.addEventListener("change", emit);
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.textContent = "−";
+          delBtn.disabled = points.length <= 2;
+          delBtn.addEventListener("click", () => {
+            if (points.length <= 2) return;
+            points = points.filter((_, i) => i !== idx);
+            renderRows();
+            syncSvg();
+            onChange({ [key]: [...points].sort((a, b) => a[0] - b[0]) });
+          });
+          row.append(xIn, yIn, delBtn);
+          rowsContainer.append(row);
+        });
+      };
+
+      addPointBtn.addEventListener("click", () => {
+        points = [...points, [0.5, 0.5]].sort((a, b) => a[0] - b[0]);
+        renderRows();
+        syncSvg();
+        onChange({ [key]: points });
+      });
+
+      syncSvg();
+      renderRows();
+      container.append(wrapper);
       continue;
     }
 

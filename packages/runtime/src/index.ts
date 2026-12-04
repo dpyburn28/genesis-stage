@@ -215,6 +215,10 @@ export class RuntimeFields implements Fields {
     return this.fields.get(capability) as SampledField<S> | undefined;
   }
 
+  listCapabilities(): string[] {
+    return [...this.fields.keys()];
+  }
+
   clear(): void {
     this.fields.clear();
   }
@@ -786,6 +790,14 @@ export class CompositionRuntime {
       if (element.container && element.roots.length > 0) ids.push(id);
     }
     return ids;
+  }
+
+  getFieldCapabilities(): string[] {
+    return this.fields.listCapabilities();
+  }
+
+  getField(capability: string): SampledField | undefined {
+    return this.fields.get(capability);
   }
 
   getElementContainer(id: string): THREE.Group | undefined {

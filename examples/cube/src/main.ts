@@ -22,7 +22,7 @@ import { orbitRig } from "@gen-stage/rig-orbit";
 import { pathRig } from "@gen-stage/rig-path";
 import { driftRig } from "@gen-stage/rig-drift";
 import { sand } from "@gen-stage/simulation-sand";
-import { renderBindingsControls, renderCameraControls, renderPanel, renderStageControls } from "@gen-stage/panel";
+import { renderBindingsControls, renderCameraControls, renderFieldVisualizerControls, renderPanel, renderStageControls } from "@gen-stage/panel";
 import type { BindingTargetOption, CameraConstraints, CameraLookAtMode, CameraState, ModulatorOption } from "@gen-stage/panel";
 import { createProjectStore } from "./desktop-store";
 import type { Recorder, RecorderOutput } from "@gen-stage/runtime";
@@ -54,6 +54,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { LIVE_RECORDING_MIME, LiveCanvasRecorder } from "./live-recorder";
 import { colorGain, feedbackTrail } from "./effects";
+import { FieldVisualizer } from "./field-visualizer";
 import { ScoreEditor, scoreEntries, scoreTargets } from "./score-editor";
 import { confirmAction, promptText } from "./studio-dialog";
 import "./style.css";
@@ -68,6 +69,7 @@ const controls = requireElement(document.querySelector<HTMLFormElement>("#contro
 const cameraPanel = requireElement(document.querySelector<HTMLElement>("#camera-panel"), "#camera-panel");
 const stagePanel = requireElement(document.querySelector<HTMLElement>("#stage-panel"), "#stage-panel");
 const bindingsPanel = requireElement(document.querySelector<HTMLElement>("#bindings-panel"), "#bindings-panel");
+const fieldVizPanel = requireElement(document.querySelector<HTMLElement>("#field-viz-panel"), "#field-viz-panel");
 const panelFilterInput = requireElement(document.querySelector<HTMLInputElement>("#panel-filter"), "#panel-filter");
 const sceneControls = requireElement(document.querySelector<HTMLElement>("#scene-controls"), "#scene-controls");
 const stageSafeFrame = requireElement(document.querySelector<HTMLElement>("#stage-safe-frame"), "#stage-safe-frame");
@@ -116,6 +118,7 @@ const toggleGridButton = requireElement(document.querySelector<HTMLButtonElement
 const toggleAxesButton = requireElement(document.querySelector<HTMLButtonElement>("#toggle-axes"), "#toggle-axes");
 const toggleSafeFrameButton = requireElement(document.querySelector<HTMLButtonElement>("#toggle-safe-frame"), "#toggle-safe-frame");
 const toggleFitAspectButton = requireElement(document.querySelector<HTMLButtonElement>("#toggle-fit-aspect"), "#toggle-fit-aspect");
+const fieldVisualizerSelect = requireElement(document.querySelector<HTMLSelectElement>("#field-visualizer-select"), "#field-visualizer-select");
 const saveCompositionButton = requireElement(document.querySelector<HTMLButtonElement>("#save-composition"), "#save-composition");
 const saveCompositionAsButton = requireElement(document.querySelector<HTMLButtonElement>("#save-composition-as"), "#save-composition-as");
 const undoEditButton = requireElement(document.querySelector<HTMLButtonElement>("#undo-edit"), "#undo-edit");
@@ -366,6 +369,39 @@ axesHelper.visible = false;
 axesHelper.userData.stageBackground = true;
 stage.scene.add(axesHelper);
 
+const fieldVisualizer = new FieldVisualizer();
+stage.scene.add(fieldVisualizer.root);
+
+const fieldVizPanelController = renderFieldVisualizerControls(fieldVizPanel, {
+  initial: fieldVisualizer.getState(),
+  capabilities: [],
+  onChange(changed) {
+    fieldVisualizer.setParams(changed);
+    if (changed.capability !== undefined) {
+      fieldVisualizerSelect.value = fieldVisualizer.activeCapability;
+    }
+    fieldVisualizer.update(runtime, runtime.clock.t);
+  },
+});
+
+function refreshFieldVisualizerChoices(): void {
+  const previous = fieldVisualizerSelect.value;
+  const capabilities = runtime.getFieldCapabilities();
+  fieldVisualizerSelect.replaceChildren();
+  fieldVisualizerSelect.append(new Option("Off", ""));
+  for (const cap of capabilities) {
+    fieldVisualizerSelect.append(new Option(cap, cap));
+  }
+  fieldVisualizerSelect.disabled = capabilities.length === 0;
+  if (capabilities.includes(previous)) {
+    fieldVisualizerSelect.value = previous;
+  } else {
+    fieldVisualizerSelect.value = "";
+  }
+  fieldVisualizer.setCapability(fieldVisualizerSelect.value);
+  fieldVizPanelController.sync(fieldVisualizer.getState(), capabilities);
+}
+
 function updateSafeFrameOverlay(): void {
   const [stageW, stageH] = baseComposition?.stage?.size ?? [1920, 1080];
   const targetAspect = stageW / Math.max(1, stageH);
@@ -401,11 +437,13 @@ function setHelpersVisibleForRender(visible: boolean): void {
     gridHelper.visible = false;
     axesHelper.visible = false;
     selectionBox.visible = false;
+    fieldVisualizer.setVisible(false);
     transformControls.detach();
     stageSafeFrame.hidden = true;
   } else {
     gridHelper.visible = showGrid;
     axesHelper.visible = showAxes;
+    fieldVisualizer.setVisible(true);
     updateSafeFrameOverlay();
     refreshSelectionHelpers();
   }
@@ -1058,6 +1096,11 @@ toggleFitAspectButton.addEventListener("click", () => {
   fitStageAspect = !fitStageAspect;
   toggleFitAspectButton.setAttribute("aria-pressed", String(fitStageAspect));
   updateSafeFrameOverlay();
+});
+fieldVisualizerSelect.addEventListener("change", () => {
+  fieldVisualizer.setCapability(fieldVisualizerSelect.value);
+  fieldVisualizer.update(runtime, runtime.clock.t);
+  fieldVizPanelController.sync(fieldVisualizer.getState(), runtime.getFieldCapabilities());
 });
 
 function refreshSelectionHelpers(): void {
@@ -1769,6 +1812,7 @@ function rebuildPanel(): void {
     },
   });
   refreshCameraElements();
+  refreshFieldVisualizerChoices();
   syncCameraPanel();
   refreshSelectionHelpers();
   applyPanelFilter();
@@ -3019,6 +3063,7 @@ async function main(): Promise<void> {
     else if (scorePlayer && runtime.scoreCameraTarget) {
       cameraControls.target.set(...runtime.scoreCameraTarget);
     } else if (cameraLookAtMode !== "none") cameraControls.update();
+    fieldVisualizer.update(runtime, runtime.clock.t);
     syncCameraPanel();
   }, () => { if (!offlineAbort) runtime.render(); });
 

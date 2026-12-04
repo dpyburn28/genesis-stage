@@ -43,6 +43,10 @@
       <button type="button" id="toggle-axes" aria-pressed="false" title="Toggle world origin axes">Axes</button>
       <button type="button" id="toggle-safe-frame" aria-pressed="false" title="Toggle export aspect safe-frame">Safe frame</button>
       <button type="button" id="toggle-fit-aspect" aria-pressed="false" title="Fit viewport to stage aspect ratio instead of fullscreen">Fit aspect</button>
+      <label for="field-visualizer-select">Field</label>
+      <select id="field-visualizer-select" aria-label="Visualize field">
+        <option value="">Off</option>
+      </select>
       <button type="button" id="resume-camera-rig" hidden>Resume camera rig</button>
       <span>Drag to orbit · right-drag to pan · scroll to zoom</span>
     </nav>
@@ -121,6 +125,7 @@
       <section id="camera-panel" class="control-panel" aria-label="Camera controls"></section>
       <section id="stage-panel" class="control-panel" aria-label="Stage settings"></section>
       <section id="bindings-panel" class="control-panel" aria-label="Modulator bindings"></section>
+      <section id="field-viz-panel" class="control-panel" aria-label="Field visualizer"></section>
       <input id="panel-filter" type="search" placeholder="Filter panels..." aria-label="Filter control panels">
       <div id="scene-controls"></div>
     </form>

@@ -17,6 +17,26 @@ export interface PathRigParams {
   duration: number;
   loop: boolean;
   ease: boolean;
+  progressCurve: Array<[number, number]>;
+}
+
+function evaluateCurve(points: Array<[number, number]>, u: number): number {
+  if (!Array.isArray(points) || points.length === 0) return u;
+  const sorted = [...points]
+    .filter((p): p is [number, number] => Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]))
+    .sort((a, b) => a[0] - b[0]);
+  if (sorted.length === 0) return u;
+  if (u <= sorted[0][0]) return sorted[0][1];
+  for (let i = 1; i < sorted.length; i += 1) {
+    const [x0, y0] = sorted[i - 1];
+    const [x1, y1] = sorted[i];
+    if (u <= x1) {
+      const span = x1 - x0;
+      const t = span > 1e-6 ? (u - x0) / span : 0;
+      return y0 + (y1 - y0) * t;
+    }
+  }
+  return sorted[sorted.length - 1][1];
 }
 
 function validate(params: PathRigParams): void {
@@ -54,6 +74,7 @@ export const pathRig = defineRig<PathRigParams>({
     duration: { type: "number", default: 20, min: 0.5, max: 300, step: 0.5, unit: "s", effect: "uniform" },
     loop: { type: "boolean", default: true, effect: "uniform" },
     ease: { type: "boolean", default: true, effect: "uniform" },
+    progressCurve: { type: "curve", label: "Progress curve", default: [[0, 0], [0.5, 0.5], [1, 1]], effect: "uniform" },
   },
   create(ctx, initial) {
     if (!(ctx.camera instanceof Camera)) throw new Error("Path rig requires a Three.js camera");
@@ -84,6 +105,7 @@ export const pathRig = defineRig<PathRigParams>({
           u = Math.min(1, Math.max(0, u));
         }
         if (params.ease) u = u * u * (3 - 2 * u);
+        u = Math.min(1, Math.max(0, evaluateCurve(params.progressCurve, u)));
         curve.getPoint(u, point);
         camera.position.copy(point);
         camera.lookAt(params.targetX, params.targetY, params.targetZ);
