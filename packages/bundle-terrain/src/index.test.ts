@@ -34,6 +34,7 @@ const params: TerrainParams = {
   ambientStrength: 0.3,
   specularPower: 32,
   specularStrength: 0.4,
+  windField: "field.wind",
 };
 
 describe("dune terrain bundle", () => {

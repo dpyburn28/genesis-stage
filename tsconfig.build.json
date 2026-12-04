@@ -4,6 +4,8 @@
     { "path": "./packages/contract" },
     { "path": "./packages/runtime" },
     { "path": "./packages/field-wind" },
+    { "path": "./packages/field-turbulence" },
+    { "path": "./packages/field-density" },
     { "path": "./packages/bundle-terrain" },
     { "path": "./packages/bundle-sun" },
     { "path": "./packages/generator-sky" },

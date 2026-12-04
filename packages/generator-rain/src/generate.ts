@@ -12,6 +12,7 @@ export interface RainParams {
   windInfluence: number;
   opacity: number;
   color: string;
+  windField: string;
 }
 
 export interface RainDrop {

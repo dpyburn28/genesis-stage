@@ -6,6 +6,8 @@ const packageRoots = [
   "packages/contract",
   "packages/runtime",
   "packages/field-wind",
+  "packages/field-turbulence",
+  "packages/field-density",
   "packages/bundle-terrain",
   "packages/bundle-sun",
   "packages/generator-scatter",

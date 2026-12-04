@@ -259,6 +259,7 @@ export function evaluateWindGpuMirror(
 
 export const windShaderChunk: ShaderChunk = {
   name: "wind-default",
+  entry: "gsWindEvaluate",
   source: `
 uniform float u_windDirection;
 uniform float u_windSpeed;

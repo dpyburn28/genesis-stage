@@ -17,6 +17,7 @@ export interface SandParams {
   grainSize: number;
   opacity: number;
   color: string;
+  windField: string;
 }
 
 interface WindVector { x: number; y: number; z: number }
@@ -45,7 +46,11 @@ export const sand = defineSimulation<SandParams>({
   title: "Sand particles",
   version: "0.1.0",
   role: "simulation",
-  requires: [{ capability: "field.wind", optional: true }, { capability: "field.height", optional: true }],
+  requires: [
+    { capability: "field.wind", optional: true },
+    { capability: "field.turbulence", optional: true },
+    { capability: "field.height", optional: true },
+  ],
   schema: {
     seed: { type: "seed", default: 1, effect: "regenerate", automatable: false },
     saltation: { type: "integer", default: 3000, min: 0, max: 8000, effect: "rebuild", automatable: false },
@@ -62,6 +67,7 @@ export const sand = defineSimulation<SandParams>({
     grainSize: { type: "number", default: 2.5, min: 0.1, max: 12, effect: "uniform" },
     opacity: { type: "number", default: 0.7, min: 0, max: 1, step: 0.01, effect: "uniform" },
     color: { type: "color", default: "#c5a36a", effect: "uniform" },
+    windField: { type: "enum", label: "Wind field", default: "field.wind", options: ["field.wind", "field.turbulence"], effect: "rebuild" },
   },
   create(ctx, initial, seed) {
     let params = { ...initial };
@@ -141,7 +147,7 @@ export const sand = defineSimulation<SandParams>({
     syncGeometry();
 
     function step(dt: number, t: number, context: Context): void {
-      const wind = context.fields.get<WindVector>("field.wind");
+      const wind = context.fields.get<WindVector>(params.windField);
       const field = context.fields.get<number>("field.height");
       const half = params.fieldSize / 2;
       for (let z = 0; z < GRID; z += 1) for (let x = 0; x < GRID; x += 1) {

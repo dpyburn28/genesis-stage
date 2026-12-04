@@ -85,6 +85,8 @@ export interface CheckpointRandom extends Random {
 export interface ShaderChunk {
   name: string;
   source: string;
+  /** GLSL entry function defined by this chunk, when it exposes a callable. */
+  entry?: string;
   uniforms?: Record<string, unknown>;
 }
 

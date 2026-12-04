@@ -172,6 +172,7 @@ export const grass = defineGenerator<GrassParams, GrassBlade[]>({
 export interface WindSwayParams {
   sway: number;
   tipScale: number;
+  windField: string;
 }
 
 export const windSway = defineShadingLayer<WindSwayParams>({
@@ -185,8 +186,9 @@ export const windSway = defineShadingLayer<WindSwayParams>({
   schema: {
     sway: { type: "number", default: 1, min: 0, max: 3, step: 0.05, effect: "uniform" },
     tipScale: { type: "number", default: 1.75, min: 0.5, max: 4, step: 0.05, effect: "uniform" },
+    windField: { type: "enum", label: "Wind field", default: "field.wind", options: ["field.wind", "field.turbulence"], effect: "rebuild" },
   },
-  requires: [{ capability: "field.wind", optional: true }],
+  requires: [{ capability: "field.wind", optional: true }, { capability: "field.turbulence", optional: true }],
   presets: [
     { id: "gentle", title: "Gentle", params: { sway: 0.55, tipScale: 1.75 } },
     { id: "breezy", title: "Breezy", params: { sway: 1, tipScale: 1.75 } },
@@ -194,8 +196,9 @@ export const windSway = defineShadingLayer<WindSwayParams>({
   ],
   create(ctx, initialParams): ShadingLayerInstance<WindSwayParams> {
     let params = { ...initialParams };
-    const wind = ctx.fields.get("field.wind");
+    const wind = ctx.fields.get(params.windField);
     const windShader = wind?.shader;
+    const windEntry = windShader?.entry ?? "gsWindEvaluate";
     const swayUniform = { value: params.sway };
     const tipUniform = { value: params.tipScale };
     return {
@@ -204,9 +207,9 @@ export const windSway = defineShadingLayer<WindSwayParams>({
         source: `
 uniform float u_grassSway;
 uniform float u_grassTipScale;
-${windShader ? "" : "vec3 gsWindEvaluate(vec3 position) { return vec3(0.0); }\n"}
+${windShader ? "" : `vec3 ${windEntry}(vec3 position) { return vec3(0.0); }\n`}
 void gsWindSway(inout vec4 worldPosition, vec2 uv) {
-  vec3 wind = gsWindEvaluate(worldPosition.xyz);
+  vec3 wind = ${windEntry}(worldPosition.xyz);
   float tip = pow(clamp(uv.y, 0.0, 1.0), u_grassTipScale);
   worldPosition.xz += wind.xz * tip * u_grassSway;
   worldPosition.y += wind.y * tip * u_grassSway;

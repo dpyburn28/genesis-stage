@@ -34,6 +34,7 @@ export interface TerrainParams {
   ambientStrength: number;
   specularPower: number;
   specularStrength: number;
+  windField: string;
 }
 
 export interface TerrainData {
@@ -67,6 +68,7 @@ const terrainSchema = {
   ambientStrength: { type: "number" as const, default: 0.3, min: 0, max: 1, step: 0.01, effect: "uniform" as const },
   specularPower: { type: "number" as const, default: 32, min: 1, max: 128, step: 1, effect: "uniform" as const },
   specularStrength: { type: "number" as const, default: 0.4, min: 0, max: 2, step: 0.01, effect: "uniform" as const },
+  windField: { type: "enum" as const, label: "Wind field", default: "field.wind", options: ["field.wind", "field.turbulence"], effect: "rebuild" as const },
 };
 
 export function terrainProfile(phase: number, stossLength: number, sharpness: number): number {
@@ -207,8 +209,8 @@ export function sampleHeightmap(
   return height * params.duneHeight;
 }
 
-export function windDirectionDegrees(fields: Fields): number {
-  const direction = fields.get("field.wind")?.metadata?.directionDegrees;
+export function windDirectionDegrees(fields: Fields, capability = "field.wind"): number {
+  const direction = fields.get(capability)?.metadata?.directionDegrees;
   return typeof direction === "number" && Number.isFinite(direction) ? direction : 45;
 }
 
@@ -253,7 +255,7 @@ const heightField = defineField<TerrainParams, number>({
   provides: ["field.height"],
   create(ctx, initialParams) {
     let params = { ...initialParams };
-    let direction = windDirectionDegrees(ctx.fields);
+    let direction = windDirectionDegrees(ctx.fields, params.windField);
     let heightData = generateDuneHeightmap(params, direction);
     return {
       sample: (x, _y, z) => sampleHeightmap(heightData, params, x, z),
@@ -262,7 +264,7 @@ const heightField = defineField<TerrainParams, number>({
         source: "uniform sampler2D u_heightmap;\n",
       },
       update(_dt, updateCtx) {
-        const nextDirection = windDirectionDegrees(updateCtx.fields);
+        const nextDirection = windDirectionDegrees(updateCtx.fields, params.windField);
         if (nextDirection !== direction) {
           direction = nextDirection;
           heightData = generateDuneHeightmap(params, direction);
@@ -271,7 +273,7 @@ const heightField = defineField<TerrainParams, number>({
       setParams(changed) {
         params = { ...params, ...changed };
         if (Object.keys(changed).some((key) => heightmapParamNames.has(key))) {
-          direction = windDirectionDegrees(ctx.fields);
+          direction = windDirectionDegrees(ctx.fields, params.windField);
           heightData = generateDuneHeightmap(params, direction);
         }
       },
@@ -289,9 +291,9 @@ const terrainGenerator = defineGenerator<TerrainParams, TerrainData>({
   checkpointStateless: true,
   schema: terrainSchema,
   provides: ["terrain"],
-  requires: [{ capability: "field.wind", optional: true }],
+  requires: [{ capability: "field.wind", optional: true }, { capability: "field.turbulence", optional: true }],
   generate(params, _seed, services) {
-    const direction = windDirectionDegrees(services.fields);
+    const direction = windDirectionDegrees(services.fields, params.windField);
     const heightField = services.fields.get<number>("field.height");
     return {
       meshHeights: generateTerrainMeshHeights(params, heightField, direction),
@@ -392,7 +394,7 @@ diffuseColor.rgb *= 1.0 + (terrainGrain - 0.5) * 2.0 * uTerrainGrainStrength;`,
       root: mesh,
       update(_dt, updateCtx) {
         terrainUniforms.uTerrainTime.value = updateCtx.time.t;
-        const direction = windDirectionDegrees(updateCtx.fields);
+        const direction = windDirectionDegrees(updateCtx.fields, data.params.windField);
         terrainUniforms.uTerrainWindDirection.value.set(
           Math.cos(direction * Math.PI / 180),
           Math.sin(direction * Math.PI / 180),
@@ -479,5 +481,5 @@ export const terrain = defineBundle<TerrainParams>({
   ],
   members: [heightField, terrainGenerator],
   provides: ["field.height", "terrain"],
-  requires: [{ capability: "field.wind", optional: true }],
+  requires: [{ capability: "field.wind", optional: true }, { capability: "field.turbulence", optional: true }],
 });

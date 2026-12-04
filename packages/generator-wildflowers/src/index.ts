@@ -104,10 +104,12 @@ export const wildflowers = defineGenerator<WildflowerParams, Wildflower[]>({
     bloomTilt: { type: "number", default: 0.35, min: 0, max: 1, step: 0.01, effect: "uniform" },
     bloomSizeVariation: { type: "number", default: 0.45, min: 0, max: 1, step: 0.01, effect: "uniform" },
     bloomPetalVariation: { type: "number", default: 0.75, min: 0, max: 1, step: 0.01, effect: "uniform" },
+    windField: { type: "enum", label: "Wind field", default: "field.wind", options: ["field.wind", "field.turbulence"], effect: "rebuild" },
   },
   requires: [
     { capability: "field.height", optional: true },
     { capability: "field.wind", optional: true },
+    { capability: "field.turbulence", optional: true },
   ],
   presets: [
     { id: "wildflower-meadow", title: "Meadow mix", params: {} },
@@ -198,7 +200,7 @@ varying float v_petalCount;`)
 
     function updateMatrices(context: Context): void {
       const terrain = context.fields.get<number>("field.height");
-      const wind = context.fields.get<WindVector>("field.wind");
+      const wind = context.fields.get<WindVector>(params.windField);
       const windSamples = new Map<number, WindVector>();
       const matrix = new THREE.Matrix4();
       const position = new THREE.Vector3();

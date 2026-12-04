@@ -11,6 +11,7 @@ const params: WaterOceanParams = {
   rippleStrength: 0.4, foamStrength: 0.3, shoreFoam: 0.5, shoreWidth: 12,
   waterColor: "#125b71", shallowColor: "#55b4ae", foamColor: "#e5f4ed",
   reflectionColor: "#a9cddd", reflectionStrength: 0.5,
+  windField: "field.wind",
 };
 
 function context(fields = new RuntimeFields(), t = 0): Context {

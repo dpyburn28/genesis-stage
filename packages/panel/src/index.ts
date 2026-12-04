@@ -234,7 +234,7 @@ export function renderSchemaControls(
       };
 
       addPointBtn.addEventListener("click", () => {
-        points = [...points, [0.5, 0.5]].sort((a, b) => a[0] - b[0]);
+        points = [...points, [0.5, 0.5] as [number, number]].sort((a, b) => a[0] - b[0]);
         renderRows();
         syncSvg();
         onChange({ [key]: points });
@@ -272,7 +272,7 @@ export function renderSchemaControls(
         const text = descriptor.type === "integer"
           ? String(Math.trunc(val))
           : String(Number(val.toFixed(3)));
-        return descriptor.unit ? `${text} ${descriptor.unit}` : text;
+        return descriptor.type === "number" && descriptor.unit ? `${text} ${descriptor.unit}` : text;
       };
       readout.value = formatReadout(initialValue);
       input.addEventListener("input", () => {

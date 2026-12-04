@@ -23,6 +23,7 @@ export const fogBanks = defineGenerator<FogBanksParams, FogBank[]>({
   requires: [
     { capability: "field.height", optional: true },
     { capability: "field.wind", optional: true },
+    { capability: "field.turbulence", optional: true },
   ],
   schema: {
     seed: { type: "seed", default: 71, effect: "regenerate", automatable: false },
@@ -38,6 +39,7 @@ export const fogBanks = defineGenerator<FogBanksParams, FogBank[]>({
     windInfluence: { type: "number", default: 0.65, min: 0, max: 1, step: 0.01, effect: "uniform" },
     turbulence: { type: "number", default: 0.3, min: 0, max: 1, step: 0.01, effect: "uniform" },
     color: { type: "color", default: "#dbe4e8", effect: "uniform" },
+    windField: { type: "enum", label: "Wind field", default: "field.wind", options: ["field.wind", "field.turbulence"], effect: "rebuild" },
   },
   presets: [
     {
@@ -163,7 +165,7 @@ export const fogBanks = defineGenerator<FogBanksParams, FogBank[]>({
         throw new Error("Fog banks require a Three.js camera");
       }
       uniforms.uTime.value = context.time.t;
-      const wind = context.fields.get<VectorSample>("field.wind")?.sample(0, 0, 0, context.time.t);
+      const wind = context.fields.get<VectorSample>(params.windField)?.sample(0, 0, 0, context.time.t);
       const height = context.fields.get<number>("field.height");
       const radians = THREE.MathUtils.degToRad(params.driftDirection);
       const baseX = Math.cos(radians) * params.driftSpeed;

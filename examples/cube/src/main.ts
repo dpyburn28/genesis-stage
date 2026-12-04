@@ -1,5 +1,7 @@
 import { CompositionRuntime, DefinitionRegistry, PerformanceClock, ScoreEvaluator, ScorePlayback, Stage, lfoModulator, recordScore } from "@gen-stage/runtime";
 import { fieldWind } from "@gen-stage/field-wind";
+import { fieldTurbulence } from "@gen-stage/field-turbulence";
+import { fieldDensity } from "@gen-stage/field-density";
 import { terrain } from "@gen-stage/bundle-terrain";
 import { sun } from "@gen-stage/bundle-sun";
 import { skyDesert, skyTemperate } from "@gen-stage/generator-sky";
@@ -143,6 +145,8 @@ const stopRecordingButton = requireElement(document.querySelector<HTMLButtonElem
 
 const registry = new DefinitionRegistry();
 registry.register(fieldWind);
+registry.register(fieldTurbulence);
+registry.register(fieldDensity);
 registry.register(terrain);
 registry.register(sun);
 registry.register(skyTemperate);
@@ -202,6 +206,8 @@ const runtime = new CompositionRuntime(
 );
 const shippedPresets: Preset[] = [
   ...(fieldWind.presets ?? []),
+  ...(fieldTurbulence.presets ?? []),
+  ...(fieldDensity.presets ?? []),
   ...(terrain.presets ?? []),
   ...(sun.presets ?? []),
   ...(skyTemperate.presets ?? []),
@@ -2715,6 +2721,8 @@ async function openProject(): Promise<boolean> {
 function initializeElementDefinitions(): void {
   const definitions: RegisteredDefinition[] = [
     fieldWind,
+    fieldTurbulence,
+    fieldDensity,
     terrain,
     sun,
     skyTemperate,

@@ -69,6 +69,7 @@ describe("field-wind", () => {
 
   it("exports a GLSL chunk with a CPU-facing function name", () => {
     expect(windShaderChunk.name).toBe("wind-default");
+    expect(windShaderChunk.entry).toBe("gsWindEvaluate");
     expect(windShaderChunk.source).toContain("gsWindEvaluate");
     expect(windShaderChunk.source).toContain("gsWindTurbulence");
     expect(windShaderChunk.source).toContain("u_gustTemporality");

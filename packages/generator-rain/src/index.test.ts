@@ -7,6 +7,7 @@ import { rain, type RainParams } from "./index";
 const params: RainParams = {
   seed: 42, capacity: 100, density: 1, fieldSize: 100, volumeHeight: 100, baseHeight: 10,
   fallSpeed: 50, streakLength: 10, windInfluence: 2, opacity: 0.55, color: "#c5d9ec",
+  windField: "field.wind",
 };
 
 function context(fields: RuntimeFields, t = 0): Context {

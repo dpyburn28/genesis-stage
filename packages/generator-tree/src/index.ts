@@ -31,6 +31,7 @@ export interface TreeParams {
   leafDensity: number;
   barkColor: string;
   leafColor: string;
+  windField: string;
 }
 
 export interface TreeNode {
@@ -300,7 +301,7 @@ export function generateTreeData(params: TreeParams, seed: number, services: Gen
       let dx = bud.dir[0] + (hashRandom(randomSeed, bud.id, step, 1) - 0.5) * jitter;
       let dy = bud.dir[1] + (hashRandom(randomSeed, bud.id, step, 2) - 0.5) * jitter;
       let dz = bud.dir[2] + (hashRandom(randomSeed, bud.id, step, 14) - 0.5) * jitter;
-      const windField = services.fields.get<{ x: number; y: number; z: number }>("field.wind");
+      const windField = services.fields.get<{ x: number; y: number; z: number }>(params.windField);
       const wind = windField?.sample(tip.x, tip.y, tip.z, step) ?? { x: 0, y: 0, z: 0 };
       dx += wind.x * 0.01 * (isLateral ? 1 : 0.35);
       dz += wind.z * 0.01 * (isLateral ? 1 : 0.35);
@@ -588,10 +589,12 @@ export const tree = defineGenerator<TreeParams, TreeData>({
     leafDensity: { type: "number", default: 0.65, min: 0, max: 1, step: 0.01, effect: "rebuild" },
     barkColor: { type: "color", default: "#4a3524", effect: "uniform" },
     leafColor: { type: "color", default: "#4f7f38", effect: "uniform" },
+    windField: { type: "enum", label: "Wind field", default: "field.wind", options: ["field.wind", "field.turbulence"], effect: "regenerate" },
   },
   requires: [
     { capability: "field.height", optional: true },
     { capability: "field.wind", optional: true },
+    { capability: "field.turbulence", optional: true },
     { capability: "field.sun", optional: true },
   ],
   presets: [
@@ -853,7 +856,7 @@ export const tree = defineGenerator<TreeParams, TreeData>({
     const updateEnvironment = (updateCtx: typeof ctx): void => {
       const height = updateCtx.fields.get<number>("field.height");
       group.position.y = height?.sample(0, 0, 0, updateCtx.time.t) ?? 0;
-      const wind = updateCtx.fields.get<{ x: number; y: number; z: number }>("field.wind");
+      const wind = updateCtx.fields.get<{ x: number; y: number; z: number }>(params.windField);
       const vector = wind?.sample(0, 1, 0, updateCtx.time.t);
       group.rotation.z = THREE.MathUtils.clamp((vector?.x ?? 0) * 0.0007, -0.06, 0.06);
       group.rotation.x = THREE.MathUtils.clamp(-(vector?.z ?? 0) * 0.0007, -0.06, 0.06);

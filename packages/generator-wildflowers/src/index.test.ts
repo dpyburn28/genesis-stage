@@ -9,6 +9,7 @@ const params: WildflowerParams = {
   height: 110, bloomSize: 10, color: "#fff4db", accentColor: "#dc80ba",
   stemColor: "#42763c", sway: 1, bloomVariation: 0.65, bloomCurl: 0.8, bloomTilt: 0.35,
   bloomSizeVariation: 0.45, bloomPetalVariation: 0.75,
+  windField: "field.wind",
 };
 
 function context(fields: RuntimeFields, t = 0): Context {

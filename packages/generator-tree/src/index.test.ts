@@ -38,6 +38,7 @@ const params: TreeParams = {
   leafDensity: 0.65,
   barkColor: "#4a3524",
   leafColor: "#4f7f38",
+  windField: "field.wind",
 };
 
 describe("parametric tree", () => {
@@ -137,6 +138,7 @@ describe("parametric tree", () => {
     expect(tree.requires).toEqual([
       { capability: "field.height", optional: true },
       { capability: "field.wind", optional: true },
+      { capability: "field.turbulence", optional: true },
       { capability: "field.sun", optional: true },
     ]);
   });

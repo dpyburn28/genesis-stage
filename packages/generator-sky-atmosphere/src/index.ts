@@ -73,6 +73,7 @@ export interface SkyAtmosphereParams extends Record<string, unknown> {
   cloud2Color: string;
   cloud2ShadowColor: string;
   windInfluence: number;
+  windField: string;
 }
 
 const number = (
@@ -147,6 +148,7 @@ export const skyAtmosphereSchema = {
   cloud2Color: color("#eef5ff", "Cloud 2 light color"),
   cloud2ShadowColor: color("#455973", "Cloud 2 shadow color"),
   windInfluence: number(0.45, 0, 1, 0.01, "Wind influence"),
+  windField: { type: "enum" as const, label: "Wind field", default: "field.wind", options: ["field.wind", "field.turbulence"], effect: "rebuild" as const },
 };
 
 const defaults = schemaDefaults<SkyAtmosphereParams>(skyAtmosphereSchema);
@@ -394,7 +396,7 @@ function sampleFields(
     ? THREE.MathUtils.clamp(finite(params.nightBlend, 0), 0, 1)
     : nightBlendFromSunElevation(elevation, params.twilightUpper, params.twilightLower);
 
-  const windField = ctx.fields.get<WindSample>("field.wind");
+  const windField = ctx.fields.get<WindSample>(params.windField);
   const wind = windField?.sample(0, 0, 0, finite(ctx.time.t, 0));
   const influence = THREE.MathUtils.clamp(finite(params.windInfluence, 0), 0, 1);
   const cloud1 = uniforms.u_cloud1Direction.value as THREE.Vector3;
@@ -431,6 +433,7 @@ export const skyAtmosphere = defineGenerator<SkyAtmosphereParams, SkyAtmosphereD
   requires: [
     { capability: "field.sun", optional: true },
     { capability: "field.wind", optional: true },
+    { capability: "field.turbulence", optional: true },
   ],
   generate(_params, resolvedSeed, services) {
     return generateSkyAtmosphereData(resolvedSeed, services);

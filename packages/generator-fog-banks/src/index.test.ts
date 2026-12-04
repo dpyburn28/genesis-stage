@@ -8,6 +8,7 @@ const params: FogBanksParams = {
   seed: 71, bankCount: 4, area: 200, bankSize: 40, bankHeight: 20,
   altitude: 10, density: 0.5, softness: 0.7, driftSpeed: 3,
   driftDirection: 0, windInfluence: 0.5, turbulence: 0.2, color: "#dbe4e8",
+  windField: "field.wind",
 };
 
 function context(fields = new RuntimeFields(), t = 0): Context {

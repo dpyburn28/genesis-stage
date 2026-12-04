@@ -7,6 +7,8 @@
     "@gen-stage/runtime": "0.1.0",
     "@gen-stage/generator-cube": "0.1.0",
     "@gen-stage/field-wind": "0.1.0",
+    "@gen-stage/field-turbulence": "0.1.0",
+    "@gen-stage/field-density": "0.1.0",
     "@gen-stage/bundle-terrain": "0.1.0",
     "@gen-stage/bundle-sun": "0.1.0",
     "@gen-stage/generator-scatter": "0.1.0",

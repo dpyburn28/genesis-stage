@@ -24,6 +24,7 @@ export const waterOcean = defineGenerator<WaterOceanParams, WaterWaves>({
   checkpointStateless: true,
   requires: [
     { capability: "field.wind", optional: true },
+    { capability: "field.turbulence", optional: true },
     { capability: "field.sun", optional: true },
     { capability: "field.height", optional: true },
   ],
@@ -49,6 +50,7 @@ export const waterOcean = defineGenerator<WaterOceanParams, WaterWaves>({
     foamColor: { type: "color", default: "#e5f4ed", effect: "uniform" },
     reflectionColor: { type: "color", default: "#a9cddd", effect: "uniform" },
     reflectionStrength: { type: "number", default: 0.5, min: 0, max: 1, step: 0.01, effect: "uniform" },
+    windField: { type: "enum", label: "Wind field", default: "field.wind", options: ["field.wind", "field.turbulence"], effect: "rebuild" },
   },
   presets: [
     { id: "water-calm", title: "Calm sea", params: {
@@ -227,7 +229,7 @@ export const waterOcean = defineGenerator<WaterOceanParams, WaterWaves>({
       mesh.position.y = params.waterLevel;
       const radians = THREE.MathUtils.degToRad(params.waveDirection);
       baseDirection.set(Math.cos(radians), Math.sin(radians));
-      const windField = context.fields.get<WindSample>("field.wind");
+      const windField = context.fields.get<WindSample>(params.windField);
       const wind = windField?.sample(0, params.waterLevel, 0, context.time.t);
       if (wind && (!Number.isFinite(wind.x) || !Number.isFinite(wind.z))) {
         throw new Error("Water wind direction must be finite");

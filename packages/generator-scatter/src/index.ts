@@ -7,6 +7,7 @@ export interface ScatterParams {
   spread: number;
   size: number;
   color: string;
+  windField: string;
 }
 
 export interface ScatterPoint {
@@ -28,10 +29,12 @@ export const scatter = defineGenerator<ScatterParams, ScatterPoint[]>({
     spread: { type: "number", default: 180, min: 20, max: 350, step: 5, effect: "regenerate" },
     size: { type: "number", default: 1.4, min: 0.2, max: 5, step: 0.1, effect: "rebuild" },
     color: { type: "color", default: "#6fa7a0", effect: "uniform" },
+    windField: { type: "enum", label: "Wind field", default: "field.wind", options: ["field.wind", "field.turbulence"], effect: "rebuild" },
   },
   requires: [
     { capability: "field.height", optional: true },
     { capability: "field.wind", optional: true },
+    { capability: "field.turbulence", optional: true },
   ],
   presets: [
     { id: "dense", title: "Dense", params: { count: 64, spread: 180, size: 1.2, color: "#6fa7a0" } },
@@ -79,7 +82,7 @@ export const scatter = defineGenerator<ScatterParams, ScatterPoint[]>({
       root: group,
       update(_dt, updateCtx) {
         const currentHeight = updateCtx.fields.get<number>("field.height");
-        const wind = updateCtx.fields.get<{ x: number; y: number; z: number }>("field.wind");
+        const wind = updateCtx.fields.get<{ x: number; y: number; z: number }>(params.windField);
         const t = updateCtx.time.t;
         for (let index = 0; index < meshes.length; index += 1) {
           const mesh = meshes[index];

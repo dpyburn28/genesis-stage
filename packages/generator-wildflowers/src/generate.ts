@@ -16,6 +16,7 @@ export interface WildflowerParams {
   bloomTilt: number;
   bloomSizeVariation: number;
   bloomPetalVariation: number;
+  windField: string;
 }
 
 export interface Wildflower {

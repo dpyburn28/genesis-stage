@@ -14,6 +14,7 @@ export interface FogBanksParams {
   windInfluence: number;
   turbulence: number;
   color: string;
+  windField: string;
 }
 
 export interface FogBank {

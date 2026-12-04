@@ -22,6 +22,7 @@ export interface WaterOceanParams {
   foamColor: string;
   reflectionColor: string;
   reflectionStrength: number;
+  windField: string;
 }
 
 export interface WaterWaves {

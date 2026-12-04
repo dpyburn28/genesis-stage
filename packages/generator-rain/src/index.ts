@@ -28,8 +28,9 @@ export const rain = defineGenerator<RainParams, RainDrop[]>({
     windInfluence: { type: "number", default: 2, min: 0, max: 10, step: 0.1, effect: "uniform" },
     opacity: { type: "number", default: 0.55, min: 0, max: 1, step: 0.01, effect: "uniform" },
     color: { type: "color", default: "#c5d9ec", effect: "uniform" },
+    windField: { type: "enum", label: "Wind field", default: "field.wind", options: ["field.wind", "field.turbulence"], effect: "rebuild" },
   },
-  requires: [{ capability: "field.wind", optional: true }],
+  requires: [{ capability: "field.wind", optional: true }, { capability: "field.turbulence", optional: true }],
   presets: [
     { id: "rain-drizzle", title: "Drizzle", params: { density: 0.15, fallSpeed: 220, streakLength: 14, opacity: 0.4 } },
     { id: "rain-steady", title: "Steady rain", params: {} },
@@ -54,7 +55,7 @@ export const rain = defineGenerator<RainParams, RainDrop[]>({
     function updatePositions(context: Context): void {
       const count = Math.min(drops.length, Math.max(0, Math.round(drops.length * params.density)));
       geometry.setDrawRange(0, count * 2);
-      const wind = context.fields.get<WindVector>("field.wind");
+      const wind = context.fields.get<WindVector>(params.windField);
       const samples = new Map<number, WindVector>();
       const half = params.fieldSize / 2;
       const top = params.baseHeight + params.volumeHeight;

@@ -8,6 +8,7 @@ const params: SandParams = {
   seed: 1, saltation: 20, creep: 10, avalanche: 5, fieldSize: 100,
   launchSpeed: 35, launchThreshold: 2, gravity: 180, airDrag: 1.5, creepSpeed: 0.06,
   angleOfRepose: 34, avalancheSpeed: 15, grainSize: 2.5, opacity: 0.7, color: "#c5a36a",
+  windField: "field.wind",
 };
 
 function setup(seed = 7) {

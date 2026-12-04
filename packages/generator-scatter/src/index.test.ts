@@ -11,6 +11,7 @@ describe("scatter generator", () => {
       spread: 180,
       size: 1.4,
       color: "#6fa7a0",
+      windField: "field.wind",
     };
     const services = {
       random: () => ({ next: () => 0.5 }),
@@ -28,6 +29,7 @@ describe("scatter generator", () => {
     expect(scatter.requires).toEqual([
       { capability: "field.height", optional: true },
       { capability: "field.wind", optional: true },
+      { capability: "field.turbulence", optional: true },
     ]);
   });
 
@@ -38,6 +40,7 @@ describe("scatter generator", () => {
       spread: 10,
       size: 2,
       color: "#6fa7a0",
+      windField: "field.wind",
     };
     const heightField: SampledField<number> = { sample: () => 12 };
     const fields: Fields = {

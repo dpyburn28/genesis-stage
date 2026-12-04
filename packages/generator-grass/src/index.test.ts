@@ -89,7 +89,7 @@ describe("grass generator", () => {
       fields: { get: () => undefined },
       random: createSeededRandom,
       resources: { track: (resource) => resource, dispose() {} },
-    }, { sway: 1, tipScale: 1.75 }).shader?.source).not.toContain("* 0.012");
+    }, { sway: 1, tipScale: 1.75, windField: "field.wind" }).shader?.source).not.toContain("* 0.012");
   });
 
   it("uses a jittered grid so equal seeds retain even blade coverage", () => {
