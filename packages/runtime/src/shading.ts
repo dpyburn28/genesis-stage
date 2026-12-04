@@ -66,7 +66,12 @@ function attachToMaterial(
     output: outputLayers,
   };
 
-  if (material instanceof THREE.MeshStandardMaterial || material instanceof THREE.MeshBasicMaterial) {
+  if (
+    material instanceof THREE.MeshStandardMaterial
+    || material instanceof THREE.MeshBasicMaterial
+    || material instanceof THREE.MeshPhongMaterial
+    || material instanceof THREE.MeshLambertMaterial
+  ) {
     attachMaterialShader(material, hooks);
     return;
   }
@@ -75,7 +80,7 @@ function attachToMaterial(
     return;
   }
   throw new Error(
-    `Cannot attach shading layers to ${material.type}; expected MeshBasicMaterial, MeshStandardMaterial, or ShaderMaterial`,
+    `Cannot attach shading layers to ${material.type}; expected MeshBasicMaterial, MeshLambertMaterial, MeshPhongMaterial, MeshStandardMaterial, or ShaderMaterial`,
   );
 }
 
@@ -112,7 +117,11 @@ function attachMaterialShader(
       injectStandardFragmentHook(shader, hooks.normal, layerHookTokens.normal, "#include <normal_fragment_maps>", "normal", true);
     }
     if (hooks.emissive.length) {
-      injectStandardFragmentHook(shader, hooks.emissive, layerHookTokens.emissive, "#include <emissivemap_fragment>", "totalEmissiveRadiance");
+      if (material instanceof THREE.MeshBasicMaterial) {
+        injectStandardFragmentHook(shader, hooks.emissive, layerHookTokens.emissive, "#include <dithering_fragment>", "gl_FragColor.rgb");
+      } else {
+        injectStandardFragmentHook(shader, hooks.emissive, layerHookTokens.emissive, "#include <emissivemap_fragment>", "totalEmissiveRadiance");
+      }
     }
     if (hooks.output.length) {
       injectStandardFragmentHook(shader, hooks.output, layerHookTokens.output, "#include <dithering_fragment>", "gl_FragColor.rgb");
@@ -242,10 +251,21 @@ function injectStandardFragmentHook(
   normalizeAfter = false,
 ): void {
   const marker = `/* ${token} */`;
-  const calls = blendCalls(layers, variable);
-  if (normalizeAfter) calls.push(`${variable} = normalize(${variable});`);
+  const uvCalls = blendCalls(layers, variable, "vUv");
+  const fallbackCalls = blendCalls(layers, variable, "vec2(0.0)");
+  if (normalizeAfter) {
+    uvCalls.push(`${variable} = normalize(${variable});`);
+    fallbackCalls.push(`${variable} = normalize(${variable});`);
+  }
+  const block = [
+    "#ifdef USE_UV",
+    ...uvCalls,
+    "#else",
+    ...fallbackCalls,
+    "#endif",
+  ].join("\n");
   if (shader.fragmentShader.includes(marker)) {
-    shader.fragmentShader = shader.fragmentShader.replace(marker, calls.join("\n"));
+    shader.fragmentShader = shader.fragmentShader.replace(marker, block);
   } else {
     if (!shader.fragmentShader.includes(includeMarker)) {
       throw new Error(
@@ -254,7 +274,7 @@ function injectStandardFragmentHook(
     }
     shader.fragmentShader = shader.fragmentShader.replace(
       includeMarker,
-      `${includeMarker}\n${calls.join("\n")}`,
+      `${includeMarker}\n${block}`,
     );
   }
   shader.fragmentShader = prependShader(shader.fragmentShader, layers);

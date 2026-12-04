@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { defineShadingLayer, layerHookTokens } from "@gen-stage/contract";
+import { snowLayer } from "@gen-stage/layer-snow";
+import { emissivePulseLayer } from "@gen-stage/layer-emissive-pulse";
+import { colorTintLayer } from "@gen-stage/layer-color-tint";
 import { attachShadingLayers } from "./shading";
 
 describe("shading layer hooks", () => {
@@ -104,5 +107,63 @@ describe("shading layer hooks", () => {
     material.onBeforeCompile(mockShader as never, {} as never);
     expect(mockShader.fragmentShader).toContain("totalEmissiveRadiance += stdEmFn(totalEmissiveRadiance, vUv);");
     expect(material.customProgramCacheKey()).toContain("layer.std-emissive@1.0.0:emissive:add");
+  });
+
+  it("attaches snowLayer, emissivePulseLayer, and colorTintLayer and animates emissive pulse", () => {
+    const material = new THREE.MeshStandardMaterial();
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(), material);
+    const ctx = { time: { t: 0, dt: 0 } } as never;
+
+    const snow = snowLayer.create(ctx, { color: "#ffffff", amount: 0.5, uvBias: 0.2 });
+    const pulse = emissivePulseLayer.create(ctx, { color: "#38bdf8", intensity: 2, speed: 1, phase: 0 });
+    const tint = colorTintLayer.create(ctx, { color: "#ffd2a6", mix: 0.4, brightness: 1.1 });
+
+    attachShadingLayers(mesh, [
+      { definition: snowLayer, instance: snow },
+      { definition: emissivePulseLayer, instance: pulse },
+      { definition: colorTintLayer, instance: tint },
+    ]);
+
+    const mockShader = {
+      vertexShader: "#include <project_vertex>",
+      fragmentShader: "#include <color_fragment>\n#include <emissivemap_fragment>\n#include <dithering_fragment>",
+      uniforms: {} as Record<string, { value: unknown }>,
+    };
+    material.onBeforeCompile(mockShader as never, {} as never);
+    expect(mockShader.fragmentShader).toContain("#ifdef USE_UV");
+    expect(mockShader.fragmentShader).toContain("gsSnowLayer(diffuseColor.rgb, vec2(0.0))");
+    expect(mockShader.fragmentShader).toContain("gsEmissivePulse(totalEmissiveRadiance, vUv)");
+    expect(mockShader.fragmentShader).toContain("gsColorTint(gl_FragColor.rgb, vUv)");
+
+    pulse.update?.(0.25, { time: { t: 0.25, dt: 0.25 } } as never);
+    expect(mockShader.uniforms.u_emissivePulseLevel.value).toBeCloseTo(2);
+  });
+
+  it("supports MeshPhongMaterial and MeshBasicMaterial emissive layers", () => {
+    const phong = new THREE.MeshPhongMaterial();
+    const basic = new THREE.MeshBasicMaterial();
+    const ctx = { time: { t: 0, dt: 0 } } as never;
+
+    attachShadingLayers(new THREE.Mesh(new THREE.BoxGeometry(), phong), [
+      { definition: snowLayer, instance: snowLayer.create(ctx, { color: "#ffffff", amount: 0.5, uvBias: 0 }) },
+    ]);
+    const phongShader = {
+      vertexShader: "#include <project_vertex>",
+      fragmentShader: "#include <color_fragment>",
+      uniforms: {} as Record<string, { value: unknown }>,
+    };
+    phong.onBeforeCompile(phongShader as never, {} as never);
+    expect(phongShader.fragmentShader).toContain("gsSnowLayer");
+
+    attachShadingLayers(new THREE.Mesh(new THREE.BoxGeometry(), basic), [
+      { definition: emissivePulseLayer, instance: emissivePulseLayer.create(ctx, { color: "#38bdf8", intensity: 1, speed: 1, phase: 0 }) },
+    ]);
+    const basicShader = {
+      vertexShader: "#include <project_vertex>",
+      fragmentShader: "#include <dithering_fragment>",
+      uniforms: {} as Record<string, { value: unknown }>,
+    };
+    basic.onBeforeCompile(basicShader as never, {} as never);
+    expect(basicShader.fragmentShader).toContain("gl_FragColor.rgb += gsEmissivePulse(gl_FragColor.rgb,");
   });
 });

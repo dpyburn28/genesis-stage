@@ -33,6 +33,9 @@
     { "path": "./packages/rig-ambient-hemi" },
     { "path": "./packages/modulator-noise" },
     { "path": "./packages/modulator-envelope" },
+    { "path": "./packages/layer-snow" },
+    { "path": "./packages/layer-emissive-pulse" },
+    { "path": "./packages/layer-color-tint" },
     { "path": "./packages/simulation-sand" }
   ]
 }

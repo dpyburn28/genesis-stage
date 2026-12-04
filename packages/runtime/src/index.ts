@@ -506,6 +506,9 @@ export class CompositionRuntime {
       for (const member of element.members) {
         member.instance.update?.(this.clock.dt, this.ctx);
       }
+      for (const layer of element.layers) {
+        layer.instance.update?.(this.clock.dt, this.ctx);
+      }
     }
     this.updateRig();
   }

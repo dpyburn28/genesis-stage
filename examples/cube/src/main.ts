@@ -25,6 +25,9 @@ import { threePointRig } from "@gen-stage/rig-three-point";
 import { ambientHemiRig } from "@gen-stage/rig-ambient-hemi";
 import { noiseModulator } from "@gen-stage/modulator-noise";
 import { envelopeModulator } from "@gen-stage/modulator-envelope";
+import { snowLayer } from "@gen-stage/layer-snow";
+import { emissivePulseLayer } from "@gen-stage/layer-emissive-pulse";
+import { colorTintLayer } from "@gen-stage/layer-color-tint";
 import { sand } from "@gen-stage/simulation-sand";
 import { renderBindingsControls, renderCameraControls, renderFieldVisualizerControls, renderPanel, renderStageControls } from "@gen-stage/panel";
 import type { BindingTargetOption, CameraConstraints, CameraLookAtMode, CameraState, ModulatorOption } from "@gen-stage/panel";
@@ -148,6 +151,9 @@ registry.register(skyAtmosphere);
 registry.register(scatter);
 registry.register(grass);
 registry.register(windSway);
+registry.register(snowLayer);
+registry.register(emissivePulseLayer);
+registry.register(colorTintLayer);
 registry.register(wildflowers);
 registry.register(rain);
 registry.register(fireflies);
@@ -1631,7 +1637,11 @@ function rebuildPanel(): void {
       layerAddRow.className = "layer-add-row";
       const layerSelect = document.createElement("select");
       layerSelect.setAttribute("aria-label", `Add shading layer to ${element.id}`);
-      for (const layerDef of [windSway]) {
+      const layerDefs = registry.list().filter(
+        (def): def is Exclude<RegisteredDefinition, { members: unknown }> & { role: "shadingLayer" } =>
+          !("members" in def) && def.role === "shadingLayer",
+      );
+      for (const layerDef of layerDefs) {
         layerSelect.append(new Option(`${layerDef.id} · ${layerDef.title}`, layerDef.id));
       }
       const addLayerBtn = makeButton("Add layer", () => {

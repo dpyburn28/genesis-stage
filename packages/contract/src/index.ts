@@ -208,6 +208,7 @@ export interface ShadingLayerShader {
 
 export interface ShadingLayerInstance<P> {
   shader?: ShadingLayerShader;
+  update?(dt: number, ctx: Context): void;
   setParams(changed: Partial<P>): void;
   dispose(): void;
 }
