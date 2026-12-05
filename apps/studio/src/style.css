@@ -207,10 +207,6 @@ body {
   background-color: #181d19;
 }
 
-.rp-add-field select {
-  width: 118px;
-}
-
 #open-project {
   min-width: 120px;
   border-color: rgb(196 239 114 / 22%);
@@ -278,6 +274,187 @@ body {
   overflow: auto;
   scrollbar-color: #4b554d transparent;
   scrollbar-width: thin;
+}
+
+.rp-major-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--rp-line);
+  background: rgb(20 25 22 / 96%);
+}
+
+.rp-major-tabs button {
+  flex: 1;
+  padding: 9px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--rp-muted);
+  font-weight: 500;
+}
+
+.rp-frame .rp-major-tabs button[aria-selected="true"] {
+  border-bottom-color: var(--rp-accent);
+  background: transparent;
+  color: var(--rp-text);
+}
+
+.rp-tab-view {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.rp-tab-view[hidden] {
+  display: none;
+}
+
+.rp-tree-group {
+  padding: 5px 7px 8px;
+  border-top: 1px solid var(--rp-line);
+}
+
+.rp-tree-heading {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  padding: 6px 5px;
+  color: #68736b;
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.rp-frame .rp-tree-item,
+.rp-frame .rp-tree-child {
+  display: grid;
+  grid-template-columns: 8px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 42px;
+  padding: 7px 6px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--rp-text);
+  text-align: left;
+}
+
+.rp-frame .rp-tree-child {
+  padding-left: 24px;
+}
+
+.rp-frame .rp-tree-item:hover,
+.rp-frame .rp-tree-child:hover {
+  background: rgb(255 255 255 / 4%);
+}
+
+.rp-frame .rp-tree-item.is-selected,
+.rp-frame .rp-tree-child.is-selected {
+  background: linear-gradient(90deg, rgb(196 239 114 / 12%), rgb(196 239 114 / 3%));
+  box-shadow:
+    inset 2px 0 var(--rp-accent),
+    inset 0 0 0 1px rgb(196 239 114 / 8%);
+}
+
+.rp-tree-item strong,
+.rp-tree-child strong {
+  display: block;
+  color: #d9e0da;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.rp-tree-item small,
+.rp-tree-child small {
+  display: block;
+  margin-top: 2px;
+  color: var(--rp-faint);
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9px;
+}
+
+.rp-tree-item b,
+.rp-tree-child b {
+  color: #768179;
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 8px;
+  font-weight: 400;
+  text-transform: uppercase;
+}
+
+.role-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-shadow: 0 0 7px currentColor;
+}
+
+.role-dot.generator { background: var(--rp-accent); color: var(--rp-accent); }
+.role-dot.field { background: #7ed8dc; color: #7ed8dc; }
+.role-dot.bundle { background: var(--rp-amber); color: var(--rp-amber); }
+.role-dot.effect { background: var(--rp-violet); color: var(--rp-violet); }
+.role-dot.simulation { background: #ee809e; color: #ee809e; }
+.role-dot.rig { background: #f49b65; color: #f49b65; }
+.role-dot.layer { background: #a9b0b6; color: #a9b0b6; }
+.role-dot.unknown { background: var(--rp-faint); color: var(--rp-faint); }
+
+#add-controls {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-color: #4b554d transparent;
+  scrollbar-width: thin;
+}
+
+.rp-add-help {
+  margin: 0;
+  padding: 10px 11px 4px;
+  color: var(--rp-muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.rp-add-section {
+  display: grid;
+  gap: 7px;
+  padding: 11px;
+  border-top: 1px solid var(--rp-line);
+}
+
+.rp-add-section > small {
+  color: var(--rp-accent);
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+}
+
+.rp-add-section label {
+  display: grid;
+  gap: 4px;
+}
+
+.rp-add-section label span {
+  color: var(--rp-faint);
+  font-size: 9px;
+  text-transform: uppercase;
+}
+
+.rp-add-section select {
+  width: 100%;
+  padding: 6px;
+  background: #101411;
+}
+
+.rp-add-section p {
+  margin: 0;
+  color: var(--rp-muted);
+  font-size: 10px;
+  line-height: 1.45;
 }
 
 /* ---------- viewport ---------- */
@@ -1074,10 +1251,6 @@ body.clean-stage .rp-viewport {
 
   .rp-app-field select {
     width: 108px;
-  }
-
-  .rp-add-field select {
-    width: 100px;
   }
 }
 

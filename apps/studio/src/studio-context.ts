@@ -5,6 +5,7 @@ import type { BrowserProjectStore } from "@gen-stage/project-store";
 import type { Vector3 } from "three";
 import type { CameraController } from "./camera";
 import type { HistoryController } from "./history";
+import type { HierarchyController } from "./hierarchy";
 import type { PanelController } from "./panel";
 import type { ProjectController } from "./project";
 import type { RecordingController } from "./recording";
@@ -35,6 +36,8 @@ export interface StudioElements {
   fieldVizPanel: HTMLElement;
   panelFilterInput: HTMLInputElement;
   sceneControls: HTMLElement;
+  sceneTree: HTMLElement;
+  addControls: HTMLElement;
   stageSafeFrame: HTMLElement;
   safeFrameBox: HTMLElement;
   cameraToolbar: HTMLElement;
@@ -100,6 +103,8 @@ export function queryStudioElements(): StudioElements {
   const fieldVizPanel = query<HTMLElement>("#field-viz-panel");
   const panelFilterInput = query<HTMLInputElement>("#panel-filter");
   const sceneControls = query<HTMLElement>("#scene-controls");
+  const sceneTree = query<HTMLElement>("#scene-tree");
+  const addControls = query<HTMLElement>("#add-controls");
   const stageSafeFrame = query<HTMLElement>("#stage-safe-frame");
   const safeFrameBox = queryChild<HTMLElement>(stageSafeFrame, ".safe-frame-box");
   const cameraToolbar = query<HTMLElement>("#camera-controls");
@@ -169,6 +174,8 @@ export function queryStudioElements(): StudioElements {
     fieldVizPanel,
     panelFilterInput,
     sceneControls,
+    sceneTree,
+    addControls,
     stageSafeFrame,
     safeFrameBox,
     cameraToolbar,
@@ -292,6 +299,7 @@ export interface StudioContext {
   selection: SelectionController;
   viewport: ViewportController;
   panel: PanelController;
+  hierarchy: HierarchyController;
   project: ProjectController;
   scoring: ScoringController;
   recording: RecordingController;

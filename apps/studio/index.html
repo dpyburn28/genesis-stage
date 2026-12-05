@@ -32,22 +32,6 @@
           </label>
           <button id="create-variation" type="button">New variation</button>
           <button id="save-variation" type="button">Save variation</button>
-          <span class="rp-divider" aria-hidden="true"></span>
-          <label class="rp-app-field rp-add-field">
-            <span>Element</span>
-            <select id="add-definition" aria-label="Element definition"></select>
-          </label>
-          <button id="add-element" type="button">Add element</button>
-          <label class="rp-app-field rp-add-field">
-            <span>Effect</span>
-            <select id="add-effect-definition" aria-label="Effect definition"></select>
-          </label>
-          <button id="add-effect" type="button">Add effect</button>
-          <label class="rp-app-field rp-add-field">
-            <span>Rig</span>
-            <select id="add-rig-definition" aria-label="Rig definition"></select>
-          </label>
-          <button id="add-rig" type="button">Add rig</button>
           <span class="rp-grow" aria-hidden="true"></span>
           <button id="toggle-clean" type="button" aria-pressed="false">Clean view</button>
         </header>
@@ -59,7 +43,12 @@
               <strong>Scene</strong>
             </div>
           </div>
-          <label class="rp-demo-select">
+          <div class="rp-major-tabs" role="tablist" aria-label="Composition panel">
+            <button type="button" role="tab" data-hierarchy-tab="scene" aria-selected="true">Scene</button>
+            <button type="button" role="tab" data-hierarchy-tab="add" aria-selected="false">Add</button>
+          </div>
+          <div class="rp-tab-view" data-hierarchy-view="scene">
+            <label class="rp-demo-select">
             <span>Demo scene</span>
             <select id="demo-scene" aria-label="Demo scene">
               <option value="m5">M5 world</option>
@@ -81,6 +70,28 @@
             </select>
           </label>
           <div id="scene-tree" class="rp-tree" aria-label="Scene hierarchy"></div>
+          </div>
+          <div class="rp-tab-view" data-hierarchy-view="add" hidden>
+            <div id="add-controls">
+              <p class="rp-add-help">Definitions are added to the base composition. Switch from a variation to add entries.</p>
+              <section class="rp-add-section">
+                <small>ELEMENT, FIELD, SIMULATION, OR BUNDLE</small>
+                <label><span>Definition</span><select id="add-definition" aria-label="Element definition"></select></label>
+                <button id="add-element" type="button">Add element</button>
+              </section>
+              <section class="rp-add-section">
+                <small>EFFECT</small>
+                <label><span>Definition</span><select id="add-effect-definition" aria-label="Effect definition"></select></label>
+                <button id="add-effect" type="button">Add effect</button>
+                <p>Effects run in panel order; datamosh is live-only and cannot be reproduced frame-for-frame.</p>
+              </section>
+              <section class="rp-add-section">
+                <small>CAMERA OR LIGHTING RIG</small>
+                <label><span>Definition</span><select id="add-rig-definition" aria-label="Rig definition"></select></label>
+                <button id="add-rig" type="button">Add rig</button>
+              </section>
+            </div>
+          </div>
         </aside>
 
         <section class="rp-viewport" aria-label="Scene viewport">

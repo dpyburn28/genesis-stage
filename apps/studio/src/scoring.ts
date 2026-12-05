@@ -56,12 +56,14 @@ export function createScoringController(ctx: StudioContext): ScoringController {
     elements.resumeCameraRigButton.hidden = !ctx.camera.rigConfigured() || !runtime.rigPaused;
     elements.resumeCameraRigButton.disabled = state.scoreSeeking || state.scoreBusy || offline;
     if (locked) {
-      elements.studioToolbar.querySelectorAll<HTMLButtonElement | HTMLSelectElement>("button, select").forEach((control) => {
-        if (!elements.scoreTransport.contains(control) && control !== elements.cleanViewButton) {
-          if (!state.scoreDisabledControls.has(control)) state.scoreDisabledControls.set(control, control.disabled);
-          control.disabled = true;
-        }
-      });
+      for (const container of [elements.studioToolbar, elements.addControls]) {
+        container.querySelectorAll<HTMLButtonElement | HTMLSelectElement>("button, select").forEach((control) => {
+          if (!elements.scoreTransport.contains(control) && control !== elements.cleanViewButton) {
+            if (!state.scoreDisabledControls.has(control)) state.scoreDisabledControls.set(control, control.disabled);
+            control.disabled = true;
+          }
+        });
+      }
     } else {
       for (const [control, disabled] of state.scoreDisabledControls) control.disabled = disabled;
       state.scoreDisabledControls.clear();

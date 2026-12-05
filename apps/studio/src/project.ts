@@ -180,6 +180,7 @@ export function createProjectController(ctx: StudioContext): ProjectController {
     if (candidate.camera) ctx.camera.applyCompositionCamera(candidate.camera);
     if (shouldResetHistory) ctx.history.reset(`Load ${state.baseComposition.title}`);
     ctx.panel.rebuild();
+    ctx.hierarchy.rebuild();
     updateStudioControls();
     ctx.viewport.updateSafeFrameOverlay();
     status(`Loaded ${state.baseComposition.title}${runtime.deterministic ? "" : " — contains live-only, non-deterministic effects."}`);
@@ -201,6 +202,7 @@ export function createProjectController(ctx: StudioContext): ProjectController {
     state.variationPath = path;
     elements.variationSelect.value = next.id;
     ctx.panel.rebuild();
+    ctx.hierarchy.rebuild();
     updateStudioControls();
     if (resolved.warnings.length) status(resolved.warnings.join("; "));
     else status(`Playing variation ${next.title}${runtime.deterministic ? "" : " — contains live-only, non-deterministic effects."}`);

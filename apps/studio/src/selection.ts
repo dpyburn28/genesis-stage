@@ -11,6 +11,8 @@ export interface SelectionController {
   refreshBox(): void;
   hideForRender(): void;
   setGizmoMode(mode: "translate" | "rotate" | "scale"): void;
+  /** Notified when the selection is changed through the public entry points. */
+  onSelectionChange?: () => void;
 }
 
 export function createSelectionController(ctx: StudioContext): SelectionController {
@@ -39,6 +41,24 @@ export function createSelectionController(ctx: StudioContext): SelectionControll
   const pointerNdc = new Vector2();
   let pointerDownPos: { x: number; y: number } | undefined;
 
+  function selectionPanel(selection: StudioSelection | undefined): HTMLElement | null {
+    if (!selection) return null;
+    if (selection.kind === "element") {
+      return elements.sceneControls.querySelector<HTMLElement>(`.control-panel[data-element-id="${CSS.escape(selection.id)}"]`);
+    }
+    if (selection.kind === "effect") {
+      return elements.sceneControls.querySelector<HTMLElement>(`.control-panel[data-effect-id="${CSS.escape(selection.id)}"]`);
+    }
+    if (selection.kind === "rig") {
+      return elements.sceneControls.querySelector<HTMLElement>(`.control-panel[data-rig-id="${CSS.escape(selection.id)}"]`);
+    }
+    return elements.sceneControls.querySelector<HTMLElement>(`.control-panel[data-layer-id="${CSS.escape(selection.layerId)}"]`);
+  }
+
+  function notifySelectionChange(): void {
+    controller.onSelectionChange?.();
+  }
+
   function refresh(): void {
     const container = state.selectedElementId ? runtime.getElementContainer(state.selectedElementId) : undefined;
     const canEditTransform = Boolean(
@@ -47,9 +67,10 @@ export function createSelectionController(ctx: StudioContext): SelectionControll
     elements.frameSelectedButton.disabled = !container;
     elements.deselectElementButton.hidden = !container;
 
-    for (const panel of elements.sceneControls.querySelectorAll<HTMLElement>(".control-panel[data-element-id]")) {
-      panel.classList.toggle("is-selected", panel.dataset.elementId === state.selectedElementId);
+    for (const panel of elements.sceneControls.querySelectorAll<HTMLElement>(".control-panel.is-selected")) {
+      panel.classList.remove("is-selected");
     }
+    selectionPanel(state.selection)?.classList.add("is-selected");
 
     if (container) {
       selectionBox.setFromObject(container);
@@ -70,9 +91,9 @@ export function createSelectionController(ctx: StudioContext): SelectionControll
     state.selectedElementId = id;
     state.selection = id ? { kind: "element", id } : undefined;
     refresh();
+    notifySelectionChange();
     if (id && scrollIntoView) {
-      const panel = elements.sceneControls.querySelector<HTMLElement>(`.control-panel[data-element-id="${CSS.escape(id)}"]`);
-      panel?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      selectionPanel(state.selection)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     }
   }
 
@@ -88,6 +109,10 @@ export function createSelectionController(ctx: StudioContext): SelectionControll
     state.selection = selection;
     state.selectedElementId = undefined;
     refresh();
+    if (scrollIntoView) {
+      selectionPanel(selection)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+    notifySelectionChange();
   }
 
   function setGizmoMode(mode: "translate" | "rotate" | "scale"): void {
@@ -192,5 +217,13 @@ export function createSelectionController(ctx: StudioContext): SelectionControll
 
   elements.deselectElementButton.addEventListener("click", () => select(undefined));
 
-  return { select, selectSelection, refresh, refreshBox, hideForRender, setGizmoMode };
+  const controller: SelectionController = {
+    select,
+    selectSelection,
+    refresh,
+    refreshBox,
+    hideForRender,
+    setGizmoMode,
+  };
+  return controller;
 }

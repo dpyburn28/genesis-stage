@@ -22,9 +22,11 @@ export function createRecordingController(ctx: StudioContext): RecordingControll
     elements.stopRecordingButton.hidden = !recording;
     elements.controls.inert = recording;
     elements.projectActions.inert = recording;
-    elements.studioToolbar.querySelectorAll<HTMLButtonElement | HTMLSelectElement>("button, select").forEach((control) => {
-      control.disabled = recording && control !== elements.stopRecordingButton;
-    });
+    for (const container of [elements.studioToolbar, elements.addControls]) {
+      container.querySelectorAll<HTMLButtonElement | HTMLSelectElement>("button, select").forEach((control) => {
+        control.disabled = recording && control !== elements.stopRecordingButton;
+      });
+    }
     if (!recording) {
       ctx.viewport.setHelpersVisible(true);
       ctx.project.updateStudioControls();
