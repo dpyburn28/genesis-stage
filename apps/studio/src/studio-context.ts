@@ -226,6 +226,12 @@ export function queryStudioElements(): StudioElements {
   };
 }
 
+export type StudioSelection =
+  | { kind: "element"; id: string }
+  | { kind: "layer"; elementId: string; layerId: string }
+  | { kind: "effect"; id: string }
+  | { kind: "rig"; id: string };
+
 export class StudioState {
   composition!: CompositionFile;
   baseComposition!: CompositionFile;
@@ -262,6 +268,7 @@ export class StudioState {
   panelCollapsed = new Map<string, boolean>();
   elementVisibility = new Map<string, boolean>();
   selectedElementId: string | undefined;
+  selection: StudioSelection | undefined;
   gizmoMode: "translate" | "rotate" | "scale" = "translate";
   gizmoSpace: "world" | "local" = "world";
   cameraLookAtMode: CameraLookAtMode = "point";

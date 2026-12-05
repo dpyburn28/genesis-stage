@@ -137,7 +137,7 @@ async function main(): Promise<void> {
     const typing = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || active instanceof HTMLSelectElement;
     if (event.key === "Escape") {
       if (document.body.classList.contains("clean-stage")) ctx.viewport.setCleanView(false);
-      else if (state.selectedElementId) ctx.selection.select(undefined);
+      else if (state.selectedElementId || state.selection) ctx.selection.select(undefined);
       return;
     }
     if (typing) return;

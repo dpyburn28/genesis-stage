@@ -2,10 +2,11 @@ import { compactElementTransform } from "@gen-stage/contract";
 import type { ElementTransform } from "@gen-stage/contract";
 import { BoxHelper, Group, MathUtils, Raycaster, Vector2 } from "three";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
-import type { StudioContext } from "./studio-context";
+import type { StudioContext, StudioSelection } from "./studio-context";
 
 export interface SelectionController {
   select(id: string | undefined, scrollIntoView?: boolean): void;
+  selectSelection(selection: StudioSelection | undefined, scrollIntoView?: boolean): void;
   refresh(): void;
   refreshBox(): void;
   hideForRender(): void;
@@ -67,11 +68,26 @@ export function createSelectionController(ctx: StudioContext): SelectionControll
   function select(id: string | undefined, scrollIntoView = false): void {
     if (id && !runtime.getElementContainer(id)) id = undefined;
     state.selectedElementId = id;
+    state.selection = id ? { kind: "element", id } : undefined;
     refresh();
     if (id && scrollIntoView) {
       const panel = elements.sceneControls.querySelector<HTMLElement>(`.control-panel[data-element-id="${CSS.escape(id)}"]`);
       panel?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     }
+  }
+
+  function selectSelection(selection: StudioSelection | undefined, scrollIntoView = false): void {
+    if (!selection) {
+      select(undefined);
+      return;
+    }
+    if (selection.kind === "element") {
+      select(selection.id, scrollIntoView);
+      return;
+    }
+    state.selection = selection;
+    state.selectedElementId = undefined;
+    refresh();
   }
 
   function setGizmoMode(mode: "translate" | "rotate" | "scale"): void {
@@ -176,5 +192,5 @@ export function createSelectionController(ctx: StudioContext): SelectionControll
 
   elements.deselectElementButton.addEventListener("click", () => select(undefined));
 
-  return { select, refresh, refreshBox, hideForRender, setGizmoMode };
+  return { select, selectSelection, refresh, refreshBox, hideForRender, setGizmoMode };
 }
