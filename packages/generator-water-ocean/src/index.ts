@@ -61,6 +61,8 @@ const waterSchema = {
   foamStrength: { type: "number" as const, label: "Crest foam", default: 0.3, min: 0, max: 1, step: 0.01, effect: "uniform" as const },
   shoreFoam: { type: "number" as const, label: "Shore foam", default: 0.5, min: 0, max: 1, step: 0.01, effect: "uniform" as const },
   shoreWidth: { type: "number" as const, label: "Shore width", default: 12, min: 1, max: 50, step: 1, effect: "uniform" as const },
+  translucency: { type: "number" as const, label: "Shallow translucency", default: 0.75, min: 0, max: 1, step: 0.01, effect: "uniform" as const },
+  shallowFade: { type: "number" as const, label: "Shallow fade", default: 8, min: 1, max: 60, step: 1, effect: "uniform" as const },
   depthFade: { type: "number" as const, label: "Depth fade", default: 18, min: 1, max: 120, step: 1, effect: "uniform" as const },
   sunGlitter: { type: "number" as const, label: "Sun glitter", default: 0.5, min: 0, max: 1, step: 0.01, effect: "uniform" as const },
   waterColor: { type: "color" as const, label: "Deep color", default: "#125b71", effect: "uniform" as const },
@@ -183,6 +185,8 @@ const waterOceanGenerator = defineGenerator<WaterOceanParams, WaterWaves>({
       uFoam: { value: params.foamStrength },
       uShoreFoam: { value: params.shoreFoam },
       uShoreWidth: { value: params.shoreWidth },
+      uTranslucency: { value: params.translucency },
+      uShallowFade: { value: params.shallowFade },
       uDepthFade: { value: params.depthFade },
       uSunGlitter: { value: params.sunGlitter },
       uWaterColor: { value: new THREE.Color(params.waterColor) },
@@ -202,6 +206,8 @@ const waterOceanGenerator = defineGenerator<WaterOceanParams, WaterWaves>({
 
     const material = new THREE.ShaderMaterial({
       uniforms,
+      transparent: true,
+      depthWrite: false,
       vertexShader: `
         #define MAX_WAVES ${MAX_WAVES}
         uniform int uWaveCount;
@@ -248,6 +254,7 @@ const waterOceanGenerator = defineGenerator<WaterOceanParams, WaterWaves>({
       fragmentShader: `
         #define HEIGHT_GRID ${HEIGHT_GRID}
         uniform float uTime, uSize, uWaveHeight, uRipple, uFoam, uShoreFoam, uShoreWidth, uDepthFade;
+        uniform float uTranslucency, uShallowFade;
         uniform float uWindRate, uSunGlitter, uSpecularPower, uReflectionStrength, uSunIntensity, uHasHeight;
         uniform vec2 uDirection;
         uniform vec3 uWaterColor, uShallowColor, uFoamColor, uReflectionColor, uSkyZenithColor, uSkyHorizonColor;
@@ -321,9 +328,13 @@ const waterOceanGenerator = defineGenerator<WaterOceanParams, WaterWaves>({
           crest *= 0.55 + 0.45 * crestNoise;
           float shore = hasHeight * (1.0 - smoothstep(0.0, max(uShoreWidth, 0.001) * 2.0, waterDepth)) * uShoreFoam;
           shore *= 0.5 + 0.5 * noise(vWorldPosition.xz * 0.15 + uTime * 0.12);
-          color = mix(color, uFoamColor, clamp(max(crest, shore), 0.0, 1.0));
+          float foamAmount = clamp(max(crest, shore), 0.0, 1.0);
+          color = mix(color, uFoamColor, foamAmount);
 
-          gl_FragColor = vec4(color, 1.0);
+          float translucencyBand = 1.0 - smoothstep(0.0, max(uShallowFade, 0.001), waterDepth);
+          float alpha = 1.0 - uTranslucency * translucencyBand * hasHeight;
+          alpha = max(alpha, foamAmount);
+          gl_FragColor = vec4(color, alpha);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }
@@ -409,6 +420,8 @@ const waterOceanGenerator = defineGenerator<WaterOceanParams, WaterWaves>({
         uniforms.uFoam.value = params.foamStrength;
         uniforms.uShoreFoam.value = params.shoreFoam;
         uniforms.uShoreWidth.value = params.shoreWidth;
+        uniforms.uTranslucency.value = params.translucency;
+        uniforms.uShallowFade.value = params.shallowFade;
         uniforms.uDepthFade.value = params.depthFade;
         uniforms.uSunGlitter.value = params.sunGlitter;
         uniforms.uWaterColor.value.set(params.waterColor);
@@ -472,6 +485,8 @@ export const waterOcean = defineBundle<WaterOceanParams>({
         foamStrength: 0.22,
         shoreFoam: 0.55,
         shoreWidth: 4,
+        translucency: 0.85,
+        shallowFade: 10,
         waterColor: "#176c80",
         shallowColor: "#6ac9ba",
         waveChoppiness: 0.5,

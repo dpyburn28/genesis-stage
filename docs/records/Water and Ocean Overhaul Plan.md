@@ -1,6 +1,6 @@
 # Water and Ocean Overhaul Plan
 
-> **Status:** In progress — core implemented; pending in-studio visual check.
+> **Status:** Completed / Implemented.
 
 A high-fidelity overhaul of the `water-ocean` element
 (`packages/generator-water-ocean`), turning its three-sine wave surface into a
@@ -218,12 +218,13 @@ Implemented in `packages/generator-water-ocean`:
 - Gerstner vertex shader with true horizontal displacement and slope normals.
 - Depth/absorption shading, animated whitecaps, soft shoreline foam, and a
   Fresnel reflection of a procedural sky gradient with sun glitter.
+- Depth-driven shallow-water translucency (`translucency`, `shallowFade`):
+  alpha fades with depth so the terrain shows through near the shore.
 - Schema additions (`seaState`, `waveCount`, `depthFade`, `sunGlitter`,
-  `skyZenithColor`, `skyHorizonColor`, `specularPower`) with existing names
-  preserved; presets re-tuned.
+  `skyZenithColor`, `skyHorizonColor`, `specularPower`, `translucency`,
+  `shallowFade`) with existing names preserved; presets re-tuned.
 - Updated unit tests (including a closed-form Gerstner height check) and the
   package README.
 
-Still outstanding: an in-studio browser visual check (the shader cannot be
-compiled in Node), fixed-seed captures, and moving this plan to
-`docs/records/` once verified.
+Confirmed in the studio. The only optional follow-up is a fixed-seed capture of
+the coastal scene in `docs/captures/`.

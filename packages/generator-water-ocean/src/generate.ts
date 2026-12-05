@@ -22,6 +22,8 @@ export interface WaterOceanParams {
   foamStrength: number;
   shoreFoam: number;
   shoreWidth: number;
+  translucency: number;
+  shallowFade: number;
   depthFade: number;
   sunGlitter: number;
   waterColor: string;

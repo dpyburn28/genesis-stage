@@ -48,7 +48,6 @@ The project's documentation, grouped by life cycle so sources of truth are easy 
 - **[Risk Register](planning/Risk%20Register.md)** — risks scored by likelihood and impact, with early warnings, mitigations and the top five to watch.
 - **[Generator Ideas](planning/Generator%20Ideas.md)** — candidate generators and the status of implemented ideas.
 - **[Visual and Weather Packages Plan](planning/Visual%20and%20Weather%20Packages%20Plan.md)** — the planned batch of generators, effects, layers, fields and simulations across the visual and weather themes.
-- **[Water and Ocean Overhaul Plan](planning/Water%20and%20Ocean%20Overhaul%20Plan.md)** — the planned high-fidelity rework of `water-ocean`: seeded Gerstner wave spectrum, depth/absorption shading, procedural reflection, and a `field.waterHeight` bundle member.
 
 ## Records — historical and completed
 
@@ -60,6 +59,7 @@ The project's documentation, grouped by life cycle so sources of truth are easy 
 - **[Rock Formations Implementation Plan](records/Rock%20Formations%20Implementation%20Plan.md)** — implemented scope, placement, geometry, milestones and verification for rock formations.
 - **[Versatile Sky and Atmosphere Implementation Plan](records/Versatile%20Sky%20and%20Atmosphere%20Implementation%20Plan.md)** — comprehensive sky design, dynamic controls, compatibility and verification.
 - **[Water and Oceans Implementation Plan](records/Water%20and%20Oceans%20Implementation%20Plan.md)** — water surface design, field integration, milestones and verification.
+- **[Water and Ocean Overhaul Plan](records/Water%20and%20Ocean%20Overhaul%20Plan.md)** — the completed high-fidelity rework of `water-ocean`: seeded Gerstner spectrum, `field.waterHeight` bundle member, depth/absorption shading, procedural reflection and shallow-water translucency.
 - **[Documentation Reorganization Plan](records/Documentation%20Reorganization%20Plan.md)** — the completed plan that established this life-cycle layout.
 - **[Structural Refinement Plan](records/Structural%20Refinement%20Plan.md)** — the completed tooling, boundary and code-organization plan; C2 and optional Track E remain deferred.
 - **[Professional Studio UI Plan](records/Professional%20Studio%20UI%20Plan.md)** — the completed phased plan for the professional studio shell: typed selection, hierarchy tree, role-aware inspector, and integrated live score workspace.

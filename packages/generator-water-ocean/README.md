@@ -14,8 +14,9 @@ aligned sine humps. `waveHeight`, `waveLength`, `waveSpeed`, `waveDirection`,
 
 Shading adds depth-based color with absorption between deep and shallow water, a
 soft shoreline and animated whitecaps, and a Fresnel reflection of a seeded
-procedural sky gradient with sun glitter. The surface is opaque and depth-tested;
-there is no refraction or scene reflection.
+procedural sky gradient with sun glitter. Shallow water is **translucent**: alpha
+fades with depth so the terrain shows through near the shore. There is no
+screen-space refraction or scene reflection.
 
 ## Roles
 
@@ -46,6 +47,7 @@ displacement is visual only; the sampler returns the undisplaced height.
 | `waveSpread` | Directional spread of the spectrum |
 | `rippleStrength` | Fine surface detail |
 | `foamStrength`, `shoreFoam`, `shoreWidth` | Crest whitecaps and shoreline foam |
+| `translucency`, `shallowFade` | Depth-driven see-through shallows and the depth over which they clear |
 | `depthFade` | Depth at which deep color is reached |
 | `sunGlitter`, `specularPower` | Sun highlight sparkle and focus |
 | `waterColor`, `shallowColor`, `foamColor` | Water and foam colors |
@@ -66,8 +68,11 @@ score-automatable.
 
 ## Notes and limits
 
-- **Opaque surface.** Depth color is an approximation; underwater geometry is not
-  visible and there is no refraction.
+- **Translucent shallows.** The surface is alpha-blended by depth: shallow water
+  fades toward transparent so the seabed terrain shows through. `translucency`
+  controls how clear it gets (`0` restores the opaque look) and `shallowFade` is
+  the depth over which it clears. There is no screen-space refraction, so the
+  revealed terrain is not refracted or tinted beyond the water's own color.
 - **Procedural reflection.** The reflection is a seeded sky gradient plus sun
   glitter, not a reflection of the actual scene or a sampled sky texture.
 - **Finite footprint.** The mesh is a bounded square; there is no water outside

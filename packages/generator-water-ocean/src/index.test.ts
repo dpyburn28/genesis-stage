@@ -30,6 +30,8 @@ const params: WaterOceanParams = {
   foamStrength: 0.3,
   shoreFoam: 0.5,
   shoreWidth: 12,
+  translucency: 0.75,
+  shallowFade: 8,
   depthFade: 18,
   sunGlitter: 0.5,
   waterColor: "#125b71",
@@ -239,5 +241,20 @@ describe("water and ocean", () => {
     expect(seek(3)).toEqual(first);
     evaluator.dispose();
     runtime.dispose();
+  });
+
+  it("fades shallow water with depth-driven translucency", () => {
+    const fields = new RuntimeFields();
+    const waves = waterOceanGenerator.generate(params, 123, { fields, random: createSeededRandom });
+    const instance = waterOceanGenerator.create(waves, context(fields), params);
+    const material = (instance.root as THREE.Mesh).material as THREE.ShaderMaterial;
+    expect(material.transparent).toBe(true);
+    expect(material.depthWrite).toBe(false);
+    expect(material.uniforms.uTranslucency.value).toBe(params.translucency);
+    expect(material.uniforms.uShallowFade.value).toBe(params.shallowFade);
+    instance.setParams({ translucency: 0.2, shallowFade: 4 });
+    expect(material.uniforms.uTranslucency.value).toBe(0.2);
+    expect(material.uniforms.uShallowFade.value).toBe(4);
+    instance.dispose();
   });
 });
