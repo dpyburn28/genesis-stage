@@ -3,9 +3,9 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 
 const root = path.resolve(import.meta.dirname, "..");
-const output = path.join(root, "examples", "cube", "dist");
+const output = path.join(root, "apps", "studio", "dist");
 const inputs = [
-  path.join(root, "examples", "cube"),
+  path.join(root, "apps", "studio"),
   path.join(root, "packages"),
   path.join(root, "package.json"),
   path.join(root, "package-lock.json"),
@@ -42,7 +42,7 @@ async function needsBuild() {
 
 if (await needsBuild()) {
   const vite = path.join(root, "node_modules", ".bin", process.platform === "win32" ? "vite.cmd" : "vite");
-  const child = spawn(vite, ["build", "--config", "examples/cube/vite.config.ts"], {
+  const child = spawn(vite, ["build", "--config", "apps/studio/vite.config.ts"], {
     cwd: root,
     stdio: "inherit",
   });

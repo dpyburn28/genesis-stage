@@ -15,7 +15,7 @@ Run `npm run demo` and select **Foggy meadow** in the studio. Preview
 **Sample: Fog drift study** to animate density and drift, or open
 `http://localhost:5173/fog.html` for the standalone host.
 An earlier fixed-seed studio look is captured in
-[`docs/reference/fog-banks-ground-mist.png`](../../docs/reference/fog-banks-ground-mist.png).
+[`docs/captures/fog-banks-ground-mist.png`](../../docs/captures/fog-banks-ground-mist.png).
 
 Fog uses transparent, camera-facing quads with layered seeded noise and
 irregular feathered edges rather than a volumetric simulation. It does not cast or receive shadows, scatter light, or

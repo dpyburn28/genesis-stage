@@ -17,9 +17,9 @@ Run `npm run demo` and select **Stone circle** or **Desert outcrops** in the
 studio. Open `http://localhost:5173/rocks.html` for a standalone host that
 works without terrain.
 Earlier fixed-seed captures are stored in
-[`rock-formations-stone-circle.png`](../../docs/reference/rock-formations-stone-circle.png)
+[`rock-formations-stone-circle.png`](../../docs/captures/rock-formations-stone-circle.png)
 and
-[`rock-formations-desert-outcrop.png`](../../docs/reference/rock-formations-desert-outcrop.png).
+[`rock-formations-desert-outcrop.png`](../../docs/captures/rock-formations-desert-outcrop.png).
 
 Rocks use deterministic, grounded procedural geometries, including slab-like
 standing stones and stepped outcrops, and at most three instanced draw calls.

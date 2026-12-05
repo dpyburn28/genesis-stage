@@ -4,17 +4,21 @@
   "version": "0.1.0",
   "main": "desktop/main.cjs",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "apps/*"
   ],
   "scripts": {
-    "build:types": "tsc -b tsconfig.build.json --verbose --pretty",
-    "build:desktop-assets": "vite build --config examples/cube/vite.config.ts",
+    "build:types": "tsc -p tsconfig.typecheck.json --pretty",
+    "build:desktop-assets": "vite build --config apps/studio/vite.config.ts",
     "build": "npm run build:types && npm run build:desktop-assets",
     "desktop:prepare": "npm run build:types && node scripts/prepare-desktop.mjs",
     "test": "vitest run --exclude \"**/dist/**\"",
     "lint:boundaries": "node scripts/check-boundaries.mjs",
-    "demo": "vite --config examples/cube/vite.config.ts",
-    "verify": "npm run test && npm run lint:boundaries && npm run build",
+    "check:workspace": "node scripts/check-workspace.mjs",
+    "typecheck:studio": "tsc -p apps/studio/tsconfig.json --pretty",
+    "typecheck:desktop": "tsc -p desktop/tsconfig.json --pretty",
+    "demo": "vite --config apps/studio/vite.config.ts",
+    "verify": "npm run test && npm run lint:boundaries && npm run check:workspace && npm run typecheck:studio && npm run typecheck:desktop && npm run build",
     "desktop": "npm run desktop:prepare && electron .",
     "desktop:package": "npm run build && electron-builder --mac --dir"
   },
@@ -22,7 +26,7 @@
     "appId": "studio.genstage.desktop",
     "productName": "Gen-Stage",
     "directories": { "output": "desktop-dist" },
-    "files": ["desktop/**", "!desktop/**/*.test.ts", "examples/cube/dist/**", "package.json"],
+    "files": ["desktop/**", "!desktop/**/*.test.ts", "apps/studio/dist/**", "package.json"],
     "mac": { "target": "dir", "category": "public.app-category.graphics-design", "identity": null }
   },
   "devDependencies": {

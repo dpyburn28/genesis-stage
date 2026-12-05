@@ -25,8 +25,8 @@ Run `npm run demo` and select **Coastal water** in the studio, or open
 `http://localhost:5173/water.html` for a standalone preview. **Sample: Water
 study** animates wave height, speed and foam.
 
-Fixed-seed previews: [Coastal water](../../docs/reference/water-coastal.png)
-and [Stormy ocean](../../docs/reference/water-stormy.png).
+Fixed-seed previews: [Coastal water](../../docs/captures/water-coastal.png)
+and [Stormy ocean](../../docs/captures/water-stormy.png).
 
 The surface is opaque: depth colors are approximate and underwater objects are
 not visible. Reflection is an art-directed tint and sun highlight, not a

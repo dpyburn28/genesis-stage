@@ -66,6 +66,7 @@ class NativeStore {
     if (!(await fs.lstat(checked)).isFile()) throw new Error("Project path is not a file");
   }
 
+  /** @returns {Promise<Array<{ name: string; kind: "file" | "directory" }>>} */
   async entries(id, relative) {
     const target = await this.resolve(id, relative);
     const entries = await fs.readdir(target, { withFileTypes: true });

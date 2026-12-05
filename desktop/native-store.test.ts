@@ -3,7 +3,7 @@ import { mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/prom
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
-import { createProjectStore } from "../examples/cube/src/desktop-store";
+import { createProjectStore } from "../apps/studio/src/desktop-store";
 
 const { NativeStore } = createRequire(import.meta.url)("./native-store.cjs");
 let directory: string;

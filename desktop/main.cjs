@@ -15,7 +15,7 @@ let quitting = false;
 async function serve(request) {
   const url = new URL(request.url);
   if (url.hostname !== "studio") return new Response("Not found", { status: 404 });
-  const root = path.join(app.getAppPath(), "examples", "cube", "dist");
+  const root = path.join(app.getAppPath(), "apps", "studio", "dist");
   let relative;
   try { relative = decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname); }
   catch { return new Response("Invalid path", { status: 400 }); }
@@ -40,11 +40,12 @@ app.whenReady().then(async () => {
   protocol.handle("genstage", serve);
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
 
+  /** @type {import("./ipc-types").ProjectOperationMap} */
   const operations = {
     async select() {
       const result = await dialog.showOpenDialog(window, { properties: ["openDirectory", "createDirectory"] });
       if (result.canceled || !result.filePaths[0]) {
-        const error = new Error("Project folder selection canceled");
+        const error = /** @type {Error & { code?: string }} */ (new Error("Project folder selection canceled"));
         error.code = "ABORT";
         throw error;
       }

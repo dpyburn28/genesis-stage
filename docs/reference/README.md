@@ -1,6 +1,6 @@
 # Reference captures
 
-These are captures of the **original** port targets, kept so the rewritten generators have something real to match. They are not screenshots of Gen-Stage. Full analysis is in [`../Generator Audit.md`](../Generator%20Audit.md); the one-page summary is [`../M0 Findings.md`](../M0%20Findings.md).
+These are captures of the **original** port targets, kept so the rewritten generators have something real to match. They are not screenshots of Gen-Stage. Full analysis is in [`../records/Generator Audit.md`](../records/Generator%20Audit.md); the one-page summary is [`../records/M0 Findings.md`](../records/M0%20Findings.md). Gen-Stage's own output captures live in [`../captures/`](../captures/README.md).
 
 ## How they were made
 
@@ -11,16 +11,6 @@ These are captures of the **original** port targets, kept so the rewritten gener
 - **Tree:** seed **1234**, lifespan **300**. Age was set with the `#time` control; 0 is the initial state and 180 was set directly in the page before capture.
 
 The originals load Three.js r128 (Three-World) / r170 (tree), Tweakpane and shader includes from CDNs at page load, so the captures depend on those external files as served at capture time.
-
-## Gen-Stage implementation captures
-
-| File | Composition | Settings | Purpose |
-| --- | --- | --- | --- |
-| [`water-coastal.png`](water-coastal.png) | [`Coastal water`](../../examples/cube/public/water-composition.json) | Seed 17, Coastal shallows preset, studio camera, early live frame | Shoreline and shallow-water appearance. |
-| [`water-stormy.png`](water-stormy.png) | Standalone water demo | Seed 17, Stormy ocean preset, early live frame | Open-water waves and crest foam without fields. |
-| [`fog-banks-ground-mist.png`](fog-banks-ground-mist.png) | [`Foggy meadow`](../../examples/cube/public/fog-composition.json) | Seed 7, Ground mist preset, fixed studio camera | Fixed-seed visual check for terrain-following fog and soft bank edges. |
-| [`rock-formations-stone-circle.png`](rock-formations-stone-circle.png) | [`Stone circle`](../../examples/cube/public/rocks-circle-composition.json) | Seed 7, Stone circle preset, fixed studio camera | Formation layout, monolith variation, grass interaction and terrain embedding. |
-| [`rock-formations-desert-outcrop.png`](rock-formations-desert-outcrop.png) | [`Desert outcrops`](../../examples/cube/public/rocks-desert-composition.json) | Seed 13, Desert outcrop preset, fixed studio camera | Layered broad silhouettes, tint variation and dune placement. |
 
 ## Files
 

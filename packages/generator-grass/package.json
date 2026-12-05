@@ -9,6 +9,6 @@
     "@gen-stage/contract": "0.1.0"
   },
   "peerDependencies": {
-    "three": ">=0.180.0"
+    "three": ">=0.180.0 <0.188.0"
   }
 }

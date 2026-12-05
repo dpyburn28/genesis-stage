@@ -11,7 +11,7 @@ describe("score file validation", () => {
   });
   it("accepts a versioned score with unknown fields", () => {
     expect(() => assertScoreFile(score())).not.toThrow();
-    const fixture: unknown = JSON.parse(readFileSync(new URL("../../../examples/cube/public/score.json", import.meta.url), "utf8"));
+    const fixture: unknown = JSON.parse(readFileSync(new URL("../../../apps/studio/public/score.json", import.meta.url), "utf8"));
     expect(() => assertScoreFile(fixture)).not.toThrow();
   });
   it("rejects malformed or unordered keys and ambiguous cues", () => {
