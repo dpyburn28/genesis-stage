@@ -720,22 +720,6 @@ body {
   font-weight: 500;
 }
 
-#panel-filter {
-  width: 100%;
-  padding: 6px 8px;
-  border: 1px solid var(--rp-line);
-  border-radius: var(--rp-radius);
-  background: #101411;
-  color: var(--rp-text);
-  font-size: 11px;
-}
-
-#scene-controls {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
 #controls .control-panel {
   padding: 9px;
   border: 1px solid var(--rp-line);
@@ -1669,6 +1653,10 @@ body.clean-stage .rp-viewport {
 
   .rp-app-field select {
     width: 108px;
+  }
+
+  .rp-integrated-editor {
+    grid-template-columns: 170px minmax(180px, 1fr) 190px;
   }
 }
 

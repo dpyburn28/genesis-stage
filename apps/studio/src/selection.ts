@@ -5,8 +5,8 @@ import { TransformControls } from "three/addons/controls/TransformControls.js";
 import type { StudioContext, StudioSelection } from "./studio-context";
 
 export interface SelectionController {
-  select(id: string | undefined, scrollIntoView?: boolean): void;
-  selectSelection(selection: StudioSelection | undefined, scrollIntoView?: boolean): void;
+  select(id: string | undefined): void;
+  selectSelection(selection: StudioSelection | undefined): void;
   refresh(): void;
   refreshBox(): void;
   hideForRender(): void;
@@ -41,20 +41,6 @@ export function createSelectionController(ctx: StudioContext): SelectionControll
   const pointerNdc = new Vector2();
   let pointerDownPos: { x: number; y: number } | undefined;
 
-  function selectionPanel(selection: StudioSelection | undefined): HTMLElement | null {
-    if (!selection) return null;
-    if (selection.kind === "element") {
-      return elements.sceneControls.querySelector<HTMLElement>(`.control-panel[data-element-id="${CSS.escape(selection.id)}"]`);
-    }
-    if (selection.kind === "effect") {
-      return elements.sceneControls.querySelector<HTMLElement>(`.control-panel[data-effect-id="${CSS.escape(selection.id)}"]`);
-    }
-    if (selection.kind === "rig") {
-      return elements.sceneControls.querySelector<HTMLElement>(`.control-panel[data-rig-id="${CSS.escape(selection.id)}"]`);
-    }
-    return elements.sceneControls.querySelector<HTMLElement>(`.control-panel[data-layer-id="${CSS.escape(selection.layerId)}"]`);
-  }
-
   const selectionListeners: Array<() => void> = [];
 
   function addSelectionListener(listener: () => void): void {
@@ -73,11 +59,6 @@ export function createSelectionController(ctx: StudioContext): SelectionControll
     elements.frameSelectedButton.disabled = !container;
     elements.deselectElementButton.hidden = !container;
 
-    for (const panel of elements.sceneControls.querySelectorAll<HTMLElement>(".control-panel.is-selected")) {
-      panel.classList.remove("is-selected");
-    }
-    selectionPanel(state.selection)?.classList.add("is-selected");
-
     if (container) {
       selectionBox.setFromObject(container);
       selectionBox.visible = true;
@@ -92,7 +73,7 @@ export function createSelectionController(ctx: StudioContext): SelectionControll
     }
   }
 
-  function select(id: string | undefined, scrollIntoView = false): void {
+  function select(id: string | undefined): void {
     const element = id ? state.baseComposition.elements.find((candidate) => candidate.id === id) : undefined;
     if (id && !element) id = undefined;
     const container = id ? runtime.getElementContainer(id) : undefined;
@@ -100,26 +81,20 @@ export function createSelectionController(ctx: StudioContext): SelectionControll
     state.selection = id ? { kind: "element", id } : undefined;
     refresh();
     notifySelectionChange();
-    if (id && scrollIntoView) {
-      selectionPanel(state.selection)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    }
   }
 
-  function selectSelection(selection: StudioSelection | undefined, scrollIntoView = false): void {
+  function selectSelection(selection: StudioSelection | undefined): void {
     if (!selection) {
       select(undefined);
       return;
     }
     if (selection.kind === "element") {
-      select(selection.id, scrollIntoView);
+      select(selection.id);
       return;
     }
     state.selection = selection;
     state.selectedElementId = undefined;
     refresh();
-    if (scrollIntoView) {
-      selectionPanel(selection)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    }
     notifySelectionChange();
   }
 
@@ -207,7 +182,7 @@ export function createSelectionController(ctx: StudioContext): SelectionControll
         break;
       }
     }
-    select(pickedId, true);
+    select(pickedId);
   });
 
   for (const button of elements.gizmoModeButtons) {

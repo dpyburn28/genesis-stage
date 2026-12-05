@@ -34,8 +34,6 @@ export interface StudioElements {
   stagePanel: HTMLElement;
   bindingsPanel: HTMLElement;
   fieldVizPanel: HTMLElement;
-  panelFilterInput: HTMLInputElement;
-  sceneControls: HTMLElement;
   sceneTree: HTMLElement;
   addControls: HTMLElement;
   selectionControls: HTMLElement;
@@ -106,8 +104,6 @@ export function queryStudioElements(): StudioElements {
   const stagePanel = query<HTMLElement>("#stage-panel");
   const bindingsPanel = query<HTMLElement>("#bindings-panel");
   const fieldVizPanel = query<HTMLElement>("#field-viz-panel");
-  const panelFilterInput = query<HTMLInputElement>("#panel-filter");
-  const sceneControls = query<HTMLElement>("#scene-controls");
   const sceneTree = query<HTMLElement>("#scene-tree");
   const addControls = query<HTMLElement>("#add-controls");
   const selectionControls = query<HTMLElement>("#selection-controls");
@@ -182,8 +178,6 @@ export function queryStudioElements(): StudioElements {
     stagePanel,
     bindingsPanel,
     fieldVizPanel,
-    panelFilterInput,
-    sceneControls,
     sceneTree,
     addControls,
     selectionControls,
@@ -271,7 +265,6 @@ export class StudioState {
   recordingStarting = false;
   recordingStartedAt = 0;
   projectOpen = false;
-  legacyPanels = false;
   projectPresets: PresetFile[] = [];
   scorePlayer: ScorePlayback | undefined;
   scoreBusy = false;

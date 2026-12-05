@@ -18,7 +18,6 @@ import "./style.css";
 
 const elements = queryStudioElements();
 const state = new StudioState();
-state.legacyPanels = new URLSearchParams(window.location.search).get("legacyPanels") === "1";
 const registry = new DefinitionRegistry();
 for (const definition of definitions) registry.register(definition);
 const stage = new Stage(elements.canvas, [1920, 1080]);
@@ -79,7 +78,6 @@ async function main(): Promise<void> {
   elements.openProjectButton.addEventListener("click", () => void ctx.project.openProject());
   elements.saveCompositionButton.addEventListener("click", () => void ctx.project.writeActiveComposition());
   elements.saveCompositionAsButton.addEventListener("click", () => void ctx.project.saveCompositionAs());
-  elements.panelFilterInput.addEventListener("input", ctx.panel.applyFilter);
   elements.addElementButton.addEventListener("click", () => {
     const definition = registry.get(elements.addDefinitionSelect.value);
     if (!definition || (!("members" in definition) && definition.role !== "generator" && definition.role !== "field" && definition.role !== "simulation")) {

@@ -18,13 +18,13 @@ import {
 import type { BindingTargetOption, ModulatorOption } from "@gen-stage/panel";
 import { Color } from "three";
 import { scoreEntries, scoreTargets } from "./score-editor";
-import { projectId, type StudioContext, type StudioSelection } from "./studio-context";
+import { selectionTitle } from "./selection-model";
+import { projectId, type StudioContext } from "./studio-context";
 
 type CompositionRig = { id: string; definition: string; preset?: string; params?: Record<string, unknown> };
 
 export interface PanelController {
   rebuild(): void;
-  applyFilter(): void;
   syncStagePanel(): void;
   renderSelection(): void;
 }
@@ -34,20 +34,6 @@ export function createPanelController(ctx: StudioContext): PanelController {
 
   function status(message: string): void {
     elements.projectStatus.textContent = message;
-  }
-
-  function applyFilter(): void {
-    const query = elements.panelFilterInput.value.trim().toLowerCase();
-    for (const panel of elements.sceneControls.querySelectorAll<HTMLElement>(".control-panel")) {
-      if (panel.classList.contains("control-panel-layer")) continue;
-      if (!query) {
-        panel.hidden = false;
-        continue;
-      }
-      const id = panel.dataset.elementId ?? panel.dataset.effectId ?? panel.dataset.rigId ?? "";
-      const heading = panel.querySelector("h3")?.textContent ?? "";
-      panel.hidden = !id.toLowerCase().includes(query) && !heading.toLowerCase().includes(query);
-    }
   }
 
   const stagePanelController = renderStageControls(elements.stagePanel, {
@@ -728,31 +714,8 @@ export function createPanelController(ctx: StudioContext): PanelController {
     elements.selectionControls.append(context);
   }
 
-  function selectionTitle(selection: StudioSelection): string {
-    if (selection.kind === "element") {
-      const element = state.baseComposition.elements.find((candidate) => candidate.id === selection.id);
-      return registry.get(element?.definition ?? "")?.title ?? selection.id;
-    }
-    if (selection.kind === "layer") {
-      const layer = state.baseComposition.elements
-        .find((candidate) => candidate.id === selection.elementId)
-        ?.layers?.find((candidate) => candidate.id === selection.layerId);
-      return registry.get(layer?.definition ?? "")?.title ?? selection.layerId;
-    }
-    if (selection.kind === "effect") {
-      const effect = state.baseComposition.effects?.find((candidate) => candidate.id === selection.id);
-      return registry.get(effect?.definition ?? "")?.title ?? selection.id;
-    }
-    const rig = state.baseComposition.rigs?.find((candidate) => candidate.id === selection.id);
-    return registry.get(rig?.definition ?? "")?.title ?? selection.id;
-  }
-
   function renderSelection(): void {
     elements.selectionControls.replaceChildren();
-    if (state.legacyPanels) {
-      elements.inspectorTitle.textContent = "All panels";
-      return;
-    }
     state.elementTransformSyncs.clear();
     const selection = state.selection;
     if (!selection) {
@@ -760,7 +723,7 @@ export function createPanelController(ctx: StudioContext): PanelController {
       renderNothingSelected();
       return;
     }
-    elements.inspectorTitle.textContent = selectionTitle(selection);
+    elements.inspectorTitle.textContent = selectionTitle(selection, state.baseComposition, registry);
     if (selection.kind === "element") {
       const baseElement = state.baseComposition.elements.find((candidate) => candidate.id === selection.id);
       if (baseElement) renderElementPanel(baseElement, elements.selectionControls);
@@ -791,20 +754,6 @@ export function createPanelController(ctx: StudioContext): PanelController {
 
   function rebuild(): void {
     state.elementTransformSyncs.clear();
-    elements.sceneControls.replaceChildren();
-    elements.panelFilterInput.hidden = !state.legacyPanels;
-
-    if (state.legacyPanels) {
-      for (const baseElement of state.baseComposition.elements) {
-        renderElementPanel(baseElement, elements.sceneControls);
-      }
-      for (const baseEffect of state.baseComposition.effects ?? []) {
-        renderEffectPanel(baseEffect, elements.sceneControls);
-      }
-      for (const baseRig of state.baseComposition.rigs ?? []) {
-        renderRigPanel(baseRig, elements.sceneControls);
-      }
-    }
 
     const bindingTargets: BindingTargetOption[] = [
       ...scoreTargets({ ...state.baseComposition, bindings: undefined }, registry).map(({ path, descriptor }) => ({
@@ -846,10 +795,9 @@ export function createPanelController(ctx: StudioContext): PanelController {
     ctx.viewport.refreshFieldChoices();
     ctx.camera.syncPanel();
     ctx.selection.refresh();
-    applyFilter();
   }
 
   ctx.selection.addSelectionListener(renderSelection);
 
-  return { rebuild, applyFilter, syncStagePanel, renderSelection };
+  return { rebuild, syncStagePanel, renderSelection };
 }

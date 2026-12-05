@@ -38,6 +38,7 @@ Likelihood and impact are rated Low, Medium or High. Priority is the combination
 | R26 | A non-deterministic effect silently enters a scored render | M | H | Datamosh looks fine live and is then used in an offline take | `deterministic: false` on the effect; runtime refusal and a clear studio warning (ADR-017) |
 | R27 | The sand deferral weakens desert parity | M | M | The ported desert looks empty compared with the capture | Agree parity at terrain/sky/sun/wind; add a stateless GPU lookalike only if needed (ADR-019) |
 | R28 | Bundle lifecycle bugs (double create, wrong order, leaked members) | M | M | Sun disk appears but `field.sun` is unresolved; dispose leaves a member | Create fields before generators; one owner for all members; bundle leak test and one-element demo in M2 |
+| R29 | Professional studio UI rework regresses selection, scoring or persistence | M | M | A queried DOM ID disappears, the inspector leaks another role's controls, or score edits stop persisting | Typed selection driven from one state; hierarchy and inspector derive titles/roles from the registry; the live score draft re-evaluates from cached inputs with debounced autosave that keeps the first-save and changed-on-disk confirms; `queryStudioElements` fails fast on a missing ID. Resolved: all phases shipped with `npm run verify` green and the old flat control list removed |
 
 ## Top risks to watch first
 

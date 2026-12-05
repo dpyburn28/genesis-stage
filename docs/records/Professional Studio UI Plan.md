@@ -1,6 +1,6 @@
 # Professional Studio UI Plan
 
-> **Status:** Planned — ready to implement.
+> **Status:** Implemented. Phases 0–7 complete (shell, typed selection, hierarchy tree, role-aware inspector, persistent live score workspace with autosave, status indicators, and the `#scene-controls` retirement). The plan is retained here as the implementation record; see the [File Format Spec](../architecture/File%20Format%20Spec.md) and [Risk Register](../planning/Risk%20Register.md) for the resulting changes.
 
 ## Scope
 

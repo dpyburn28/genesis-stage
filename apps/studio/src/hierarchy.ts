@@ -1,40 +1,10 @@
-import type { CompositionElement, RegisteredDefinition } from "@gen-stage/contract";
+import type { CompositionElement } from "@gen-stage/contract";
+import { matchesSelection, roleKey, type RoleKey } from "./selection-model";
 import type { StudioContext, StudioSelection } from "./studio-context";
 
 export interface HierarchyController {
   rebuild(): void;
   syncSelection(): void;
-}
-
-type RoleKey =
-  | "generator"
-  | "simulation"
-  | "field"
-  | "bundle"
-  | "effect"
-  | "rig"
-  | "layer"
-  | "unknown";
-
-function roleKey(definition: RegisteredDefinition | undefined): RoleKey {
-  if (!definition) return "unknown";
-  if ("members" in definition) return "bundle";
-  switch (definition.role) {
-    case "generator":
-      return "generator";
-    case "simulation":
-      return "simulation";
-    case "field":
-      return "field";
-    case "shadingLayer":
-      return "layer";
-    case "effect":
-      return "effect";
-    case "rig":
-      return "rig";
-    default:
-      return "unknown";
-  }
 }
 
 export function createHierarchyController(ctx: StudioContext): HierarchyController {
@@ -53,18 +23,6 @@ export function createHierarchyController(ctx: StudioContext): HierarchyControll
       const name = tab.dataset.hierarchyTab;
       if (name) selectTab(name);
     });
-  }
-
-  function matches(selection: StudioSelection): boolean {
-    const current = state.selection;
-    if (!current || current.kind !== selection.kind) return false;
-    if (selection.kind === "layer" && current.kind === "layer") {
-      return current.elementId === selection.elementId && current.layerId === selection.layerId;
-    }
-    if (selection.kind === "element" && current.kind === "element") return current.id === selection.id;
-    if (selection.kind === "effect" && current.kind === "effect") return current.id === selection.id;
-    if (selection.kind === "rig" && current.kind === "rig") return current.id === selection.id;
-    return false;
   }
 
   function nodeSelection(node: HTMLElement): StudioSelection | undefined {
@@ -120,8 +78,8 @@ export function createHierarchyController(ctx: StudioContext): HierarchyControll
     tag.textContent = badge;
 
     node.append(dot, label, tag);
-    node.classList.toggle("is-selected", matches(selection));
-    node.addEventListener("click", () => ctx.selection.selectSelection(selection, true));
+    node.classList.toggle("is-selected", matchesSelection(state.selection, selection));
+    node.addEventListener("click", () => ctx.selection.selectSelection(selection));
     return node;
   }
 
@@ -246,7 +204,7 @@ export function createHierarchyController(ctx: StudioContext): HierarchyControll
   function syncSelection(): void {
     for (const node of elements.sceneTree.querySelectorAll<HTMLElement>("[data-selection-kind]")) {
       const selection = nodeSelection(node);
-      node.classList.toggle("is-selected", Boolean(selection && matches(selection)));
+      node.classList.toggle("is-selected", Boolean(selection && matchesSelection(state.selection, selection)));
     }
   }
 
