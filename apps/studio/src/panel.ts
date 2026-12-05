@@ -680,9 +680,30 @@ export function createPanelController(ctx: StudioContext): PanelController {
     });
     renderEnabledToggle(panel, rig.id, true);
     if (!state.activeVariation) {
-      panel.append(makeButton("Remove", () => ctx.project.editBaseComposition((draft) => {
+      const rigs = state.baseComposition.rigs ?? [];
+      const index = rigs.findIndex((candidate) => candidate.id === rig.id);
+      const actions = document.createElement("div");
+      actions.className = "element-actions";
+      const up = makeButton("↑", () => ctx.project.editBaseComposition((draft) => {
+        const list = draft.rigs ?? [];
+        const current = list.findIndex((candidate) => candidate.id === rig.id);
+        if (current <= 0) return;
+        const [moved] = list.splice(current, 1);
+        list.splice(current - 1, 0, moved);
+      }), "Move rig up");
+      const down = makeButton("↓", () => ctx.project.editBaseComposition((draft) => {
+        const list = draft.rigs ?? [];
+        const current = list.findIndex((candidate) => candidate.id === rig.id);
+        if (current < 0 || current >= list.length - 1) return;
+        const [moved] = list.splice(current, 1);
+        list.splice(current + 1, 0, moved);
+      }), "Move rig down");
+      up.disabled = index <= 0;
+      down.disabled = index >= rigs.length - 1;
+      actions.append(up, down, makeButton("Remove", () => ctx.project.editBaseComposition((draft) => {
         draft.rigs = (draft.rigs ?? []).filter((candidate) => candidate.id !== rig.id);
       })));
+      panel.append(actions);
     }
   }
 
