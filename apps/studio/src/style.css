@@ -176,6 +176,38 @@ body {
   flex: 0 0 auto;
 }
 
+.rp-save-state {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #a9b3ab;
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.rp-save-state i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rp-accent);
+  box-shadow: 0 0 8px rgb(196 239 114 / 45%);
+}
+
+.rp-save-state[data-state="saving"] i {
+  background: var(--rp-amber);
+  box-shadow: 0 0 8px rgb(238 180 103 / 45%);
+}
+
+.rp-save-state[data-state="unsaved"] i {
+  background: var(--rp-amber);
+  box-shadow: none;
+}
+
+.rp-save-state[data-state="demo"] i {
+  background: var(--rp-faint);
+  box-shadow: none;
+}
+
 .rp-brand i {
   width: 16px;
   height: 16px;
@@ -1127,6 +1159,38 @@ body {
   padding: 0 11px;
   border-top: 1px solid var(--rp-line);
   background: #111512;
+}
+
+.rp-mode-indicator {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 9px;
+  border-right: 1px solid var(--rp-line);
+  flex: 0 0 auto;
+}
+
+.rp-mode-indicator span {
+  color: var(--rp-faint);
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 8px;
+  letter-spacing: 0.08em;
+}
+
+.rp-mode-indicator strong {
+  color: var(--rp-accent);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.rp-mode-indicator strong[data-state="recording"],
+.rp-mode-indicator strong[data-state="exporting"] {
+  color: var(--rp-danger);
+}
+
+.rp-mode-indicator strong[data-state="score-editing"],
+.rp-mode-indicator strong[data-state="score-preview"] {
+  color: var(--rp-violet);
 }
 
 .rp-statusbar output {

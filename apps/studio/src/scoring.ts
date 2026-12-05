@@ -95,6 +95,9 @@ export function createScoringController(ctx: StudioContext): ScoringController {
     elements.cancelExportButton.hidden = !offline;
     elements.cancelExportButton.disabled = state.offlineFinalizing;
     elements.playScoreButton.textContent = state.scorePlaying ? "Pause" : "Play";
+    const mode = offline ? "Exporting" : recording ? "Recording" : editing ? "Score editing" : preview ? "Score preview" : "Live";
+    elements.modeIndicator.textContent = mode;
+    elements.modeIndicator.dataset.state = mode.toLowerCase().replace(/\s+/g, "-");
     ctx.selection.refresh();
   }
 

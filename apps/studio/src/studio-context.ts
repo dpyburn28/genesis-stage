@@ -92,6 +92,9 @@ export interface StudioElements {
   stopRecordingButton: HTMLButtonElement;
   projectActions: HTMLDivElement;
   projectStatus: HTMLOutputElement;
+  modeIndicator: HTMLElement;
+  saveStateIndicator: HTMLElement;
+  saveStateText: HTMLElement;
   openProjectButton: HTMLButtonElement;
   exitCleanViewButton: HTMLButtonElement;
 }
@@ -161,6 +164,9 @@ export function queryStudioElements(): StudioElements {
   const stopRecordingButton = query<HTMLButtonElement>("#stop-recording");
   const projectActions = query<HTMLDivElement>("#project-actions");
   const projectStatus = query<HTMLOutputElement>("#project-status");
+  const modeIndicator = query<HTMLElement>("#mode-indicator");
+  const saveStateIndicator = query<HTMLElement>("#save-state");
+  const saveStateText = query<HTMLElement>("#save-state-text");
   const openProjectButton = query<HTMLButtonElement>("#open-project");
   const exitCleanViewButton = query<HTMLButtonElement>("#exit-clean-view");
 
@@ -234,6 +240,9 @@ export function queryStudioElements(): StudioElements {
     stopRecordingButton,
     projectActions,
     projectStatus,
+    modeIndicator,
+    saveStateIndicator,
+    saveStateText,
     openProjectButton,
     exitCleanViewButton,
   };
@@ -255,6 +264,8 @@ export class StudioState {
   reloadTimer: number | undefined;
   saveTimer: number | undefined;
   variationSaveTimer: number | undefined;
+  savingComposition = false;
+  savingVariation = false;
   recordingTimer: number | undefined;
   recorder: Recorder | undefined;
   recordingStarting = false;

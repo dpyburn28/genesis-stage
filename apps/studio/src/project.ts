@@ -48,6 +48,28 @@ export function createProjectController(ctx: StudioContext): ProjectController {
     elements.projectStatus.textContent = message;
   }
 
+  function updateSaveState(): void {
+    const pending = state.saveTimer !== undefined || state.variationSaveTimer !== undefined
+      || state.savingComposition || state.savingVariation;
+    let stateName: "saving" | "unsaved" | "saved" | "demo";
+    let label: string;
+    if (pending) {
+      stateName = "saving";
+      label = "Saving…";
+    } else if (!state.projectOpen) {
+      stateName = "demo";
+      label = "Demo only";
+    } else if (state.baseComposition && JSON.stringify(state.baseComposition) !== state.lastCompositionJson) {
+      stateName = "unsaved";
+      label = "Unsaved changes";
+    } else {
+      stateName = "saved";
+      label = "All changes saved";
+    }
+    elements.saveStateIndicator.dataset.state = stateName;
+    elements.saveStateText.textContent = label;
+  }
+
   async function writeActiveComposition(): Promise<void> {
     if (!state.projectOpen) {
       status("Open a project folder before saving this composition.");
@@ -59,6 +81,8 @@ export function createProjectController(ctx: StudioContext): ProjectController {
     }
     const snapshot = structuredClone(state.baseComposition);
     try {
+      state.savingComposition = true;
+      updateSaveState();
       snapshot.modified = new Date().toISOString();
       await store.writeJson(state.compositionPath, snapshot);
       if (snapshot.id === state.baseComposition.id) {
@@ -68,6 +92,9 @@ export function createProjectController(ctx: StudioContext): ProjectController {
       status(`Saved ${snapshot.title}`);
     } catch (error) {
       status(error instanceof Error ? error.message : "Could not save composition");
+    } finally {
+      state.savingComposition = false;
+      updateSaveState();
     }
   }
 
@@ -77,6 +104,9 @@ export function createProjectController(ctx: StudioContext): ProjectController {
     const snapshot = structuredClone(state.baseComposition);
     const path = state.compositionPath;
     state.saveTimer = window.setTimeout(() => {
+      state.saveTimer = undefined;
+      state.savingComposition = true;
+      updateSaveState();
       snapshot.modified = new Date().toISOString();
       void store.writeJson(path, snapshot).then(() => {
         if (snapshot.id === state.baseComposition.id && path === state.compositionPath) {
@@ -86,8 +116,12 @@ export function createProjectController(ctx: StudioContext): ProjectController {
         status(`Saved ${snapshot.title}`);
       }).catch((error: unknown) => {
         status(error instanceof Error ? error.message : "Could not save composition");
+      }).finally(() => {
+        state.savingComposition = false;
+        updateSaveState();
       });
     }, 250);
+    updateSaveState();
   }
 
   async function writeActiveVariation(): Promise<void> {
@@ -102,6 +136,8 @@ export function createProjectController(ctx: StudioContext): ProjectController {
     const snapshot = structuredClone(state.activeVariation);
     const path = state.variationPath;
     try {
+      state.savingVariation = true;
+      updateSaveState();
       snapshot.modified = new Date().toISOString();
       await store.writeJson(path, snapshot);
       if (state.activeVariation?.id === snapshot.id && state.variationPath === path) {
@@ -110,6 +146,9 @@ export function createProjectController(ctx: StudioContext): ProjectController {
       status(`Saved variation ${snapshot.title}`);
     } catch (error) {
       status(error instanceof Error ? error.message : "Could not save variation");
+    } finally {
+      state.savingVariation = false;
+      updateSaveState();
     }
   }
 
@@ -119,6 +158,9 @@ export function createProjectController(ctx: StudioContext): ProjectController {
     const snapshot = structuredClone(state.activeVariation);
     const path = state.variationPath;
     state.variationSaveTimer = window.setTimeout(() => {
+      state.variationSaveTimer = undefined;
+      state.savingVariation = true;
+      updateSaveState();
       snapshot.modified = new Date().toISOString();
       void store.writeJson(path, snapshot).then(() => {
         if (state.activeVariation?.id === snapshot.id && state.variationPath === path) {
@@ -127,8 +169,12 @@ export function createProjectController(ctx: StudioContext): ProjectController {
         status(`Saved variation ${snapshot.title}`);
       }).catch((error: unknown) => {
         status(error instanceof Error ? error.message : "Could not save variation");
+      }).finally(() => {
+        state.savingVariation = false;
+        updateSaveState();
       });
     }, 250);
+    updateSaveState();
   }
 
   function loadEffectiveComposition(next: CompositionFile): boolean {
@@ -265,6 +311,7 @@ export function createProjectController(ctx: StudioContext): ProjectController {
     ctx.panel.syncStagePanel();
     ctx.history.updateButtons();
     ctx.scoring.updateControls();
+    updateSaveState();
   }
 
   async function refreshVariationChoices(): Promise<void> {

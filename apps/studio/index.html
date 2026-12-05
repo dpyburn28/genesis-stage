@@ -33,7 +33,11 @@
           <button id="create-variation" type="button">New variation</button>
           <button id="save-variation" type="button">Save variation</button>
           <span class="rp-grow" aria-hidden="true"></span>
-          <button id="toggle-clean" type="button" aria-pressed="false">Clean view</button>
+          <span class="rp-save-state" id="save-state" data-state="demo">
+            <i aria-hidden="true"></i>
+            <span id="save-state-text">Demo only</span>
+          </span>
+          <button id="toggle-clean" type="button" aria-pressed="false" title="Hide the studio panels to view the scene (Escape to exit)">Clean view</button>
         </header>
 
         <aside class="rp-scene-panel" aria-label="Composition hierarchy">
@@ -195,6 +199,10 @@
         </section>
 
         <footer class="rp-statusbar" aria-label="Status bar">
+          <div class="rp-mode-indicator">
+            <span>MODE</span>
+            <strong id="mode-indicator">Live</strong>
+          </div>
           <output id="project-status" aria-live="polite">Demo only — open a project folder to save, create variations, or record.</output>
           <div class="rp-record-controls">
             <label>
