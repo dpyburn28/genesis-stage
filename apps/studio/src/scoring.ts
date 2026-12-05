@@ -39,6 +39,12 @@ export interface ScoringController {
 export function createScoringController(ctx: StudioContext): ScoringController {
   const { elements, stage, runtime, registry, store, state } = ctx;
 
+  let editorBase: CompositionFile | undefined;
+  let editorSavedId: string | undefined;
+  let editorSavedJson: string | undefined;
+  let resyncTimer: number | undefined;
+  let autosaveTimer: number | undefined;
+
   function status(message: string): void {
     elements.projectStatus.textContent = message;
   }
@@ -76,7 +82,7 @@ export function createScoringController(ctx: StudioContext): ScoringController {
     elements.editScoreButton.title = state.projectOpen ? "Edit the selected score" : "Choose a project folder to edit a score";
     elements.loadScoreButton.disabled = locked || recording || !elements.scoreSelect.value;
     elements.loadScoreButton.hidden = preview;
-    elements.exitScoreButton.hidden = !preview;
+    elements.exitScoreButton.hidden = !preview || editing;
     elements.exitScoreButton.disabled = recording;
     elements.playScoreButton.disabled = !preview || state.scoreBusy || state.scoreSeeking || recording;
     elements.restartScoreButton.disabled = !preview || state.scoreBusy || state.scoreSeeking || recording;
@@ -228,6 +234,115 @@ export function createScoringController(ctx: StudioContext): ScoringController {
     finally { evaluator.dispose(); }
   }
 
+  function clearDraftTimers(): void {
+    if (resyncTimer !== undefined) window.clearTimeout(resyncTimer);
+    if (autosaveTimer !== undefined) window.clearTimeout(autosaveTimer);
+    resyncTimer = undefined;
+    autosaveTimer = undefined;
+  }
+
+  function scheduleDraftRefresh(): void {
+    if (!state.scoreEditor) return;
+    if (resyncTimer !== undefined) window.clearTimeout(resyncTimer);
+    resyncTimer = window.setTimeout(() => {
+      resyncTimer = undefined;
+      void resyncDraft();
+    }, 300);
+    if (autosaveTimer !== undefined) window.clearTimeout(autosaveTimer);
+    autosaveTimer = window.setTimeout(() => {
+      autosaveTimer = undefined;
+      void autosaveDraft();
+    }, 900);
+  }
+
+  async function rebuildDraftPlayback(preserveTime?: number): Promise<void> {
+    const editor = state.scoreEditor;
+    const base = editorBase;
+    if (!editor || !base) return;
+    const draft = editor.snapshot();
+    const variations = await scoreVariations(draft, base);
+    const presets = await scorePresets(draft, base, variations);
+    assertScoreFile(draft);
+    const evaluator = new ScoreEvaluator({ score: draft, composition: base, variations, presets, registry, context: runtime.ctx });
+    let player: ScorePlayback;
+    try {
+      player = new ScorePlayback(runtime, evaluator);
+    } catch (error) {
+      evaluator.dispose();
+      throw error;
+    }
+    const previousPlayer = state.scorePlayer;
+    const target = Math.max(0, preserveTime ?? previousPlayer?.currentTime ?? 0);
+    try {
+      await player.seek(Math.min(target, draft.duration));
+    } catch (error) {
+      player.dispose();
+      if (previousPlayer) {
+        try { await previousPlayer.seek(previousPlayer.currentTime); } catch { /* best effort */ }
+      }
+      throw error;
+    }
+    state.scorePlayer = player;
+    previousPlayer?.dispose();
+    state.scoreInitialTarget ??= ctx.camera.controls.target.clone();
+    state.scoreInputs = structuredClone({ score: draft, composition: base, variations, presets });
+    state.previewingDraft = true;
+    state.scoreWantedTime = player.currentTime;
+    state.scorePlaying = false;
+    if (!runtime.rigPaused) ctx.camera.syncRigTarget();
+    elements.scorePosition.max = String(draft.duration);
+    updateTime(player.currentTime, draft.duration);
+    stage.scene.background = new Color(base.stage.background);
+    state.lastScoreWarnings = "";
+    showWarnings(player);
+  }
+
+  async function resyncDraft(): Promise<void> {
+    if (!state.scoreEditor || state.scoreBusy || state.offlineAbort || state.recorder || state.recordingStarting) return;
+    const time = state.scorePlayer?.currentTime ?? 0;
+    state.scoreBusy = true;
+    try {
+      await rebuildDraftPlayback(time);
+      state.scoreEditor.showError("");
+    } catch (error) {
+      state.scoreEditor.showError(error instanceof Error ? error.message : String(error));
+    } finally {
+      state.scoreBusy = false;
+      updateControls();
+    }
+  }
+
+  async function autosaveDraft(): Promise<void> {
+    const editor = state.scoreEditor;
+    if (!editor || !editor.dirty || editor.isNewScore || !state.projectOpen || !editorSavedId) return;
+    const draft = editor.snapshot();
+    if (draft.id !== editorSavedId) return;
+    try {
+      const exists = (await store.listJson("scores")).includes(draft.id);
+      if (!exists) return;
+      const current = await store.readScore(draft.id);
+      if (JSON.stringify(current) !== editorSavedJson) return;
+      await editor.autosave();
+    } catch {
+      // Autosave failures are surfaced by the explicit Save path only.
+    }
+  }
+
+  async function closeEditor(): Promise<void> {
+    const editor = state.scoreEditor;
+    if (!editor) return;
+    if (editor.dirty && !await confirmAction("Discard unsaved score changes?")) return;
+    clearDraftTimers();
+    if (state.scorePlayer) exit("Score editor closed. Live scene restored.");
+    elements.scoreEditorElement.hidden = true;
+    elements.scoreEditorElement.replaceChildren();
+    state.scoreEditor = undefined;
+    editorBase = undefined;
+    editorSavedId = undefined;
+    editorSavedJson = undefined;
+    ctx.project.updateStudioControls();
+  }
+
   async function openEditor(create: boolean): Promise<void> {
     if (state.scoreEditor || state.scorePlayer || state.scoreBusy || state.openingScoreProject || state.recorder || state.recordingStarting) return;
     elements.scoreEditorFeedback.value = "";
@@ -248,12 +363,13 @@ export function createScoringController(ctx: StudioContext): ScoringController {
     state.scoreBusy = true;
     updateControls();
     elements.scoreEditorFeedback.value = "Opening score editor...";
+    clearDraftTimers();
     try {
       let score: ScoreFile;
       let base: CompositionFile;
-      let savedId: string | undefined;
-      let savedJson: string | undefined;
       let sampleBase: CompositionFile | undefined;
+      editorSavedId = undefined;
+      editorSavedJson = undefined;
       if (create) {
         if (!(await store.listJson("compositions")).includes(state.baseComposition.id)) {
           throw new Error("Save the current composition before creating a score.");
@@ -265,9 +381,9 @@ export function createScoringController(ctx: StudioContext): ScoringController {
           duration: 30, tracks: [], cues: [],
         };
       } else if (elements.scoreSelect.value.startsWith("project:")) {
-        savedId = projectId(elements.scoreSelect.value.slice("project:".length));
-        score = await store.readScore(savedId);
-        savedJson = JSON.stringify(score);
+        editorSavedId = projectId(elements.scoreSelect.value.slice("project:".length));
+        score = await store.readScore(editorSavedId);
+        editorSavedJson = JSON.stringify(score);
         base = await readScoreBase(score.base.composition);
       } else {
         const sample = sampleScores[elements.scoreSelect.value];
@@ -285,59 +401,68 @@ export function createScoringController(ctx: StudioContext): ScoringController {
         base = ids.includes(score.base.composition) ? await readScoreBase(score.base.composition) : sampleBase;
       }
       const catalog = await scoreEditorCatalog(base);
+      editorBase = base;
       const baseForDraft = async (draft: ScoreFile, requireSaved: boolean): Promise<CompositionFile> => {
         if ((await store.listJson("compositions")).includes(draft.base.composition)) return readScoreBase(draft.base.composition);
         if (!requireSaved && sampleBase && sampleBase.id === draft.base.composition) return structuredClone(sampleBase);
         throw new Error(`Save composition "${draft.base.composition}" in this project before saving the score`);
       };
       state.scoreEditor = new ScoreEditor(elements.scoreEditorElement, {
-        score, isNew: savedId === undefined, ...catalog,
-        async onSave(draft, saveAs) {
+        score, isNew: editorSavedId === undefined, ...catalog,
+        async onSave(draft, saveAs, silent = false) {
           projectId(draft.id);
           const currentBase = await baseForDraft(draft, true);
           await validateScoreDraft(draft, currentBase);
           const exists = (await store.listJson("scores")).includes(draft.id);
           if (exists) {
             const current = await store.readScore(draft.id);
-            const changedExternally = draft.id === savedId && JSON.stringify(current) !== savedJson;
-            if ((draft.id !== savedId || changedExternally)
-              && !await confirmAction(changedExternally
+            const changedExternally = draft.id === editorSavedId && JSON.stringify(current) !== editorSavedJson;
+            if (draft.id !== editorSavedId || changedExternally) {
+              if (silent) return undefined;
+              if (!await confirmAction(changedExternally
                 ? `Score "${draft.id}" changed on disk. Overwrite it?`
                 : `Score "${draft.id}" already exists. Overwrite it?`)) return undefined;
-          } else if (draft.id === savedId && !await confirmAction(`Score "${draft.id}" was removed from disk. Recreate it?`)) {
-            return undefined;
+            }
+          } else if (draft.id === editorSavedId) {
+            if (silent) return undefined;
+            if (!await confirmAction(`Score "${draft.id}" was removed from disk. Recreate it?`)) return undefined;
           }
           const now = new Date().toISOString();
           if (!draft.created || saveAs) draft.created = now;
           draft.modified = now;
           await store.saveScore(draft);
-          savedId = draft.id;
+          editorSavedId = draft.id;
           const saved = await store.readScore(draft.id);
-          savedJson = JSON.stringify(saved);
+          editorSavedJson = JSON.stringify(saved);
           await refreshChoices();
           elements.scoreSelect.value = `project:${draft.id}`;
           status(`Saved score ${draft.title ?? draft.id}.`);
           return saved;
         },
-        async onPreview(draft) {
-          const currentBase = await baseForDraft(draft, false);
-          await validateScoreDraft(draft, currentBase);
-          await load({ score: draft, base: currentBase });
-        },
         async onClose() {
-          if (state.scoreEditor?.dirty && !await confirmAction("Discard unsaved score changes?")) return;
-          elements.scoreEditorElement.hidden = true;
-          elements.scoreEditorElement.replaceChildren();
-          state.scoreEditor = undefined;
-          ctx.project.updateStudioControls();
+          await closeEditor();
+        },
+        onChange() {
+          scheduleDraftRefresh();
         },
       });
       state.scoreEditor.setVisible(true);
+      state.scoreInitialTarget = ctx.camera.controls.target.clone();
+      await rebuildDraftPlayback(0);
       elements.scoreEditorFeedback.value = "";
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not open score editor";
       elements.scoreEditorFeedback.value = message;
       status(message);
+      if (state.scoreEditor) {
+        try { restoreLiveScene(); } catch { /* best effort */ }
+      }
+      elements.scoreEditorElement.hidden = true;
+      elements.scoreEditorElement.replaceChildren();
+      state.scoreEditor = undefined;
+      editorBase = undefined;
+      editorSavedId = undefined;
+      editorSavedJson = undefined;
     } finally {
       state.scoreBusy = false;
       ctx.project.updateStudioControls();
@@ -348,6 +473,7 @@ export function createScoringController(ctx: StudioContext): ScoringController {
     elements.scorePosition.value = String(time);
     elements.scoreTime.value = `${time.toFixed(2)} / ${duration.toFixed(2)} s`;
     elements.scorePosition.setAttribute("aria-valuetext", elements.scoreTime.value);
+    state.scoreEditor?.setPlayhead(time);
   }
 
   function showWarnings(player: ScorePlayback): void {
@@ -376,7 +502,6 @@ export function createScoringController(ctx: StudioContext): ScoringController {
     state.scoreInputs = undefined;
     state.scoreInitialTarget = undefined;
     state.previewingDraft = false;
-    state.scoreEditor?.setVisible(true);
     try {
       previous?.dispose();
       restoreLiveScene();
@@ -676,6 +801,7 @@ export function createScoringController(ctx: StudioContext): ScoringController {
   }
 
   function dispose(): void {
+    clearDraftTimers();
     state.offlineAbort?.abort();
     state.scoreSeekAbort?.abort();
     state.scorePlayer?.dispose();
