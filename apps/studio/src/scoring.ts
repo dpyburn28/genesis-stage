@@ -80,6 +80,8 @@ export function createScoringController(ctx: StudioContext): ScoringController {
     elements.restartScoreButton.disabled = !preview || state.scoreBusy || state.scoreSeeking || recording;
     elements.scorePosition.disabled = !preview || state.scoreBusy || recording;
     elements.cleanViewButton.disabled = recording;
+    elements.recordDurationSelect.disabled = locked || recording;
+    elements.startRecordingButton.disabled = locked || recording;
     elements.exportScoreButton.disabled = !preview || !state.projectOpen || state.scoreBusy || state.scoreSeeking || recording;
     elements.exportScoreButton.textContent = state.previewingDraft ? "Export draft snapshot" : "Export offline take";
     elements.cancelExportButton.hidden = !offline;

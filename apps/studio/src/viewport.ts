@@ -63,11 +63,17 @@ export function createViewportController(ctx: StudioContext): ViewportController
     fieldVizPanelController.sync(fieldVisualizer.getState(), capabilities);
   }
 
+  function viewportSize(): [number, number] {
+    const cell = elements.canvas.parentElement;
+    const width = cell?.clientWidth ?? window.innerWidth;
+    const height = cell?.clientHeight ?? window.innerHeight;
+    return [Math.max(1, width), Math.max(1, height)];
+  }
+
   function updateSafeFrameOverlay(): void {
     const [stageW, stageH] = state.baseComposition?.stage?.size ?? [1920, 1080];
     const targetAspect = stageW / Math.max(1, stageH);
-    const viewW = window.innerWidth;
-    const viewH = window.innerHeight;
+    const [viewW, viewH] = viewportSize();
     const viewAspect = viewW / Math.max(1, viewH);
     let boxW = viewW;
     let boxH = viewH;
@@ -82,8 +88,8 @@ export function createViewportController(ctx: StudioContext): ViewportController
       elements.canvas.style.width = `${boxW}px`;
       elements.canvas.style.height = `${boxH}px`;
     } else {
-      elements.canvas.style.width = "100vw";
-      elements.canvas.style.height = "100vh";
+      elements.canvas.style.width = "100%";
+      elements.canvas.style.height = "100%";
     }
     elements.stageSafeFrame.hidden = !showSafeFrame;
     if (!showSafeFrame) return;
@@ -118,6 +124,7 @@ export function createViewportController(ctx: StudioContext): ViewportController
     elements.cleanViewButton.setAttribute("aria-pressed", String(enabled));
     elements.cleanViewButton.textContent = enabled ? "Exit clean view" : "Clean view";
     elements.exitCleanViewButton.hidden = !enabled;
+    updateSafeFrameOverlay();
   }
 
   function updateFieldVisualizer(): void {
