@@ -6,6 +6,11 @@
 > behavior and limits. A short 1080p browser smoke measurement is recorded in
 > the README; sustained performance and native project save/reopen have not yet
 > been verified.
+>
+> **Update:** the surface has since been overhauled into a seeded Gerstner wave
+> spectrum with a `field.waterHeight` bundle member, richer depth shading and a
+> procedural sky reflection. See the
+> [Water and Ocean Overhaul Plan](../planning/Water%20and%20Ocean%20Overhaul%20Plan.md).
 
 ## Goal
 

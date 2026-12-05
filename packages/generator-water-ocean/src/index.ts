@@ -1,10 +1,26 @@
 import * as THREE from "three";
-import { defineGenerator, type Context } from "@gen-stage/contract";
-import { generateWaterWaves, type WaterOceanParams, type WaterWaves } from "./generate";
+import {
+  defineBundle,
+  defineField,
+  defineGenerator,
+  type Context,
+  type GeneratorInstance,
+} from "@gen-stage/contract";
+import {
+  MAX_WAVES,
+  buildWaterWaves,
+  resolveWaterMotion,
+  waterHeightAt,
+  type WaterMotion,
+  type WaterOceanParams,
+  type WaterWave,
+  type WaterWaves,
+} from "./generate";
 
-export type { WaterOceanParams, WaterWaves } from "./generate";
+export type { WaterOceanParams, WaterWaves, WaterWave } from "./generate";
+export { MAX_WAVES, buildWaterWaves, resolveWaterMotion, waterHeightAt } from "./generate";
 
-const HEIGHT_GRID = 65;
+const HEIGHT_GRID = 129;
 const fallbackSun = new THREE.Vector3(0.45, 0.8, 0.35).normalize();
 
 interface WindSample { x: number; y: number; z: number }
@@ -14,12 +30,104 @@ interface SunSample {
   intensity: number;
 }
 
-/** A finite, seeded ocean surface with optional terrain, wind and sun input. */
-export const waterOcean = defineGenerator<WaterOceanParams, WaterWaves>({
+const waveShapeParamNames = new Set([
+  "seed",
+  "seaState",
+  "waveCount",
+]);
+
+const waterSchema = {
+  seed: { type: "seed" as const, default: 42, effect: "regenerate" as const, automatable: false },
+  size: { type: "number" as const, default: 1000, min: 200, max: 4000, step: 10, effect: "uniform" as const },
+  resolution: { type: "integer" as const, default: 128, min: 32, max: 256, effect: "rebuild" as const, automatable: false },
+  waterLevel: { type: "number" as const, default: 10, min: -100, max: 1000, step: 1, effect: "uniform" as const },
+  seaState: {
+    type: "enum" as const,
+    label: "Sea state",
+    default: "moderate",
+    options: ["calm", "moderate", "storm"],
+    effect: "regenerate" as const,
+  },
+  waveCount: { type: "integer" as const, label: "Wave count", default: 24, min: 4, max: MAX_WAVES, effect: "regenerate" as const, automatable: false },
+  waveHeight: { type: "number" as const, label: "Wave height", default: 8, min: 0, max: 40, step: 0.5, effect: "uniform" as const },
+  waveLength: { type: "number" as const, label: "Wave length", default: 110, min: 20, max: 500, step: 5, effect: "uniform" as const },
+  waveSpeed: { type: "number" as const, label: "Wave speed", default: 8, min: 0, max: 30, step: 0.5, effect: "uniform" as const },
+  waveDirection: { type: "number" as const, label: "Wave direction", default: 45, min: 0, max: 360, step: 1, unit: "deg", effect: "uniform" as const },
+  windInfluence: { type: "number" as const, label: "Wind influence", default: 0.5, min: 0, max: 1, step: 0.01, effect: "uniform" as const },
+  waveChoppiness: { type: "number" as const, label: "Steepness", default: 0.6, min: 0, max: 1, step: 0.01, effect: "uniform" as const },
+  waveSpread: { type: "number" as const, label: "Direction spread", default: 0.55, min: 0, max: 1, step: 0.01, effect: "uniform" as const },
+  windSpeedResponse: { type: "number" as const, label: "Wind speed response", default: 0.55, min: 0, max: 1, step: 0.01, effect: "uniform" as const },
+  rippleStrength: { type: "number" as const, label: "Ripple strength", default: 0.4, min: 0, max: 1, step: 0.01, effect: "uniform" as const },
+  foamStrength: { type: "number" as const, label: "Crest foam", default: 0.3, min: 0, max: 1, step: 0.01, effect: "uniform" as const },
+  shoreFoam: { type: "number" as const, label: "Shore foam", default: 0.5, min: 0, max: 1, step: 0.01, effect: "uniform" as const },
+  shoreWidth: { type: "number" as const, label: "Shore width", default: 12, min: 1, max: 50, step: 1, effect: "uniform" as const },
+  depthFade: { type: "number" as const, label: "Depth fade", default: 18, min: 1, max: 120, step: 1, effect: "uniform" as const },
+  sunGlitter: { type: "number" as const, label: "Sun glitter", default: 0.5, min: 0, max: 1, step: 0.01, effect: "uniform" as const },
+  waterColor: { type: "color" as const, label: "Deep color", default: "#125b71", effect: "uniform" as const },
+  shallowColor: { type: "color" as const, label: "Shallow color", default: "#55b4ae", effect: "uniform" as const },
+  foamColor: { type: "color" as const, default: "#e5f4ed", effect: "uniform" as const },
+  reflectionColor: { type: "color" as const, label: "Reflection tint", default: "#a9cddd", effect: "uniform" as const },
+  skyZenithColor: { type: "color" as const, label: "Sky zenith", default: "#3f7fb5", effect: "uniform" as const },
+  skyHorizonColor: { type: "color" as const, label: "Sky horizon", default: "#c3d9e6", effect: "uniform" as const },
+  reflectionStrength: { type: "number" as const, label: "Reflection strength", default: 0.5, min: 0, max: 1, step: 0.01, effect: "uniform" as const },
+  specularPower: { type: "number" as const, label: "Glitter focus", default: 220, min: 20, max: 600, step: 10, effect: "uniform" as const },
+  windField: { type: "enum" as const, label: "Wind field", default: "field.wind", options: ["field.wind", "field.turbulence"], effect: "rebuild" as const },
+};
+
+function wavesFromPacked(packed: Float32Array, count: number): WaterWaves {
+  const waves: WaterWave[] = [];
+  for (let index = 0; index < count; index += 1) {
+    waves.push({
+      angleOffset: packed[index * 4],
+      wavelengthRatio: packed[index * 4 + 1],
+      amplitude: packed[index * 4 + 2],
+      phase: packed[index * 4 + 3],
+    });
+  }
+  return { waves, count, packed };
+}
+
+const waterHeightField = defineField<WaterOceanParams, number>({
+  id: "field.waterHeight",
+  apiVersion: 1,
+  title: "Water height",
+  version: "0.2.0",
+  role: "field",
+  checkpointStateless: true,
+  schema: waterSchema,
+  provides: ["field.waterHeight"],
+  create(ctx, initialParams) {
+    let params = { ...initialParams };
+    let waves = buildWaterWaves(params, ctx.random(params.seed));
+    const metadata: { waves: Float32Array; waveCount: number } = {
+      waves: waves.packed,
+      waveCount: waves.count,
+    };
+    return {
+      sample: (x, _y, z, t) => {
+        const motion: WaterMotion = resolveWaterMotion(params, ctx.fields, t);
+        return waterHeightAt(x, z, t, params, waves, motion);
+      },
+      metadata,
+      setParams(changed) {
+        params = { ...params, ...changed };
+        if (Object.keys(changed).some((key) => waveShapeParamNames.has(key))) {
+          waves = buildWaterWaves(params, ctx.random(params.seed));
+          metadata.waves = waves.packed;
+          metadata.waveCount = waves.count;
+        }
+      },
+      update() {},
+      dispose() {},
+    };
+  },
+});
+
+const waterOceanGenerator = defineGenerator<WaterOceanParams, WaterWaves>({
   id: "water-ocean",
   apiVersion: 1,
   title: "Water and ocean",
-  version: "0.1.0",
+  version: "0.2.0",
   role: "generator",
   checkpointStateless: true,
   requires: [
@@ -28,136 +136,125 @@ export const waterOcean = defineGenerator<WaterOceanParams, WaterWaves>({
     { capability: "field.sun", optional: true },
     { capability: "field.height", optional: true },
   ],
-  schema: {
-    seed: { type: "seed", default: 42, effect: "regenerate", automatable: false },
-    size: { type: "number", default: 1000, min: 200, max: 3000, step: 10, effect: "uniform" },
-    resolution: { type: "integer", default: 128, min: 32, max: 256, effect: "rebuild", automatable: false },
-    waterLevel: { type: "number", default: 10, min: -100, max: 1000, step: 1, effect: "uniform" },
-    waveHeight: { type: "number", default: 5, min: 0, max: 30, step: 0.5, effect: "uniform" },
-    waveLength: { type: "number", default: 100, min: 20, max: 400, step: 5, effect: "uniform" },
-    waveSpeed: { type: "number", default: 8, min: 0, max: 30, step: 0.5, effect: "uniform" },
-    waveDirection: { type: "number", default: 45, min: 0, max: 360, step: 1, unit: "deg", effect: "uniform" },
-    windInfluence: { type: "number", default: 0.5, min: 0, max: 1, step: 0.01, effect: "uniform" },
-    waveChoppiness: { type: "number", default: 0.65, min: 0, max: 1.5, step: 0.05, effect: "uniform" },
-    waveSpread: { type: "number", default: 0.55, min: 0, max: 1, step: 0.01, effect: "uniform" },
-    windSpeedResponse: { type: "number", default: 0.55, min: 0, max: 1, step: 0.01, effect: "uniform" },
-    rippleStrength: { type: "number", default: 0.4, min: 0, max: 1, step: 0.01, effect: "uniform" },
-    foamStrength: { type: "number", default: 0.3, min: 0, max: 1, step: 0.01, effect: "uniform" },
-    shoreFoam: { type: "number", default: 0.5, min: 0, max: 1, step: 0.01, effect: "uniform" },
-    shoreWidth: { type: "number", default: 12, min: 1, max: 50, step: 1, effect: "uniform" },
-    waterColor: { type: "color", default: "#125b71", effect: "uniform" },
-    shallowColor: { type: "color", default: "#55b4ae", effect: "uniform" },
-    foamColor: { type: "color", default: "#e5f4ed", effect: "uniform" },
-    reflectionColor: { type: "color", default: "#a9cddd", effect: "uniform" },
-    reflectionStrength: { type: "number", default: 0.5, min: 0, max: 1, step: 0.01, effect: "uniform" },
-    windField: { type: "enum", label: "Wind field", default: "field.wind", options: ["field.wind", "field.turbulence"], effect: "rebuild" },
+  schema: waterSchema,
+  provides: ["water-ocean"],
+  generate(params, seed, services) {
+    const field = services.fields.get("field.waterHeight");
+    const packed = field?.metadata?.waves;
+    const count = field?.metadata?.waveCount;
+    if (packed instanceof Float32Array && typeof count === "number" && count > 0) {
+      return wavesFromPacked(packed, count);
+    }
+    return buildWaterWaves(params, services.random(seed));
   },
-  presets: [
-    { id: "water-calm", title: "Calm sea", params: {
-      waveHeight: 2, waveLength: 180, waveSpeed: 4, rippleStrength: 0.25, foamStrength: 0.08,
-      waveChoppiness: 0.25, waveSpread: 0.35,
-    } },
-    { id: "water-coastal", title: "Coastal shallows", params: {
-      waveHeight: 3, waveLength: 110, waveSpeed: 6, rippleStrength: 0.4, foamStrength: 0.22,
-      shoreFoam: 0.55, shoreWidth: 3, waterColor: "#176c80", shallowColor: "#6ac9ba",
-      waveChoppiness: 0.55, waveSpread: 0.45,
-    } },
-    { id: "water-stormy", title: "Stormy ocean", params: {
-      waveHeight: 16, waveLength: 125, waveSpeed: 15, rippleStrength: 0.8, foamStrength: 0.8,
-      waterColor: "#203f50", shallowColor: "#497a80", reflectionColor: "#8aa9b2",
-      waveChoppiness: 1.05, waveSpread: 0.8, windSpeedResponse: 0.85,
-    } },
-  ],
-  generate: generateWaterWaves,
-  create(waves, ctx, initialParams) {
+  create(data, ctx, initialParams): GeneratorInstance<WaterOceanParams> {
     let params = { ...initialParams };
     let currentContext = ctx;
     const geometry = new THREE.PlaneGeometry(1, 1, params.resolution, params.resolution);
     geometry.rotateX(-Math.PI / 2);
     const heightData = new Float32Array(HEIGHT_GRID * HEIGHT_GRID);
-    const heightTexture = new THREE.DataTexture(heightData, HEIGHT_GRID, HEIGHT_GRID, THREE.RedFormat, THREE.FloatType);
+    const heightTexture = new THREE.DataTexture(
+      heightData,
+      HEIGHT_GRID,
+      HEIGHT_GRID,
+      THREE.RedFormat,
+      THREE.FloatType,
+    );
     heightTexture.minFilter = THREE.NearestFilter;
     heightTexture.magFilter = THREE.NearestFilter;
     heightTexture.needsUpdate = true;
+
+    const waveData = new Float32Array(MAX_WAVES * 4);
+    waveData.set(data.packed.subarray(0, Math.min(data.packed.length, waveData.length)));
+
     const uniforms = {
       uTime: { value: ctx.time.t },
       uSize: { value: params.size },
+      uWaveCount: { value: data.count },
+      uWaves: { value: waveData },
       uWaveHeight: { value: params.waveHeight },
       uWaveLength: { value: Math.max(params.waveLength, 4 * params.size / params.resolution) },
       uWaveSpeed: { value: params.waveSpeed },
-      uDirection: { value: new THREE.Vector2(1, 0) },
-      uWindStrength: { value: 1 },
-      uWindSpeedResponse: { value: params.windSpeedResponse },
-      uWaveChoppiness: { value: params.waveChoppiness },
       uWaveSpread: { value: params.waveSpread },
-      uPhases: { value: new THREE.Vector3(...waves.phases) },
-      uAngles: { value: new THREE.Vector2(...waves.angles) },
+      uWaveChoppiness: { value: params.waveChoppiness },
+      uWindRate: { value: 1 },
+      uDirection: { value: new THREE.Vector2(1, 0) },
       uRipple: { value: params.rippleStrength },
       uFoam: { value: params.foamStrength },
       uShoreFoam: { value: params.shoreFoam },
       uShoreWidth: { value: params.shoreWidth },
+      uDepthFade: { value: params.depthFade },
+      uSunGlitter: { value: params.sunGlitter },
       uWaterColor: { value: new THREE.Color(params.waterColor) },
       uShallowColor: { value: new THREE.Color(params.shallowColor) },
       uFoamColor: { value: new THREE.Color(params.foamColor) },
       uReflectionColor: { value: new THREE.Color(params.reflectionColor) },
+      uSkyZenithColor: { value: new THREE.Color(params.skyZenithColor) },
+      uSkyHorizonColor: { value: new THREE.Color(params.skyHorizonColor) },
       uReflectionStrength: { value: params.reflectionStrength },
+      uSpecularPower: { value: params.specularPower },
       uSunDirection: { value: fallbackSun.clone() },
       uSunColor: { value: new THREE.Color(0xffffff) },
       uSunIntensity: { value: 1 },
       uHasHeight: { value: 0 },
       uHeightMap: { value: heightTexture },
     };
+
     const material = new THREE.ShaderMaterial({
       uniforms,
       vertexShader: `
-        uniform float uTime, uWaveHeight, uWaveLength, uWaveSpeed;
-        uniform float uWindStrength, uWindSpeedResponse, uWaveChoppiness, uWaveSpread;
-        uniform vec2 uDirection, uAngles;
-        uniform vec3 uPhases;
-        varying vec3 vWorldPosition, vWaterNormal;
+        #define MAX_WAVES ${MAX_WAVES}
+        uniform int uWaveCount;
+        uniform vec4 uWaves[MAX_WAVES];
+        uniform float uTime, uWaveHeight, uWaveLength, uWaveSpeed, uWaveSpread, uWaveChoppiness, uWindRate;
+        uniform vec2 uDirection;
+        varying vec3 vWorldPosition;
+        varying vec3 vWaterNormal;
         varying float vCrest;
-        vec2 rotated(vec2 v, float angle) {
-          float c = cos(angle), s = sin(angle);
-          return vec2(c * v.x - s * v.y, s * v.x + c * v.y);
-        }
         void main() {
           vec3 world = (modelMatrix * vec4(position, 1.0)).xyz;
-          vec2 d0 = uDirection;
-          float spread = mix(0.45, 1.8, uWaveSpread);
-          vec2 d1 = rotated(d0, uAngles.x * spread);
-          vec2 d2 = rotated(d0, uAngles.y * spread);
-          vec3 k = 6.28318530718 / (uWaveLength * vec3(1.0, 1.35, 1.9));
-          float windRate = mix(1.0, clamp(uWindStrength, 0.25, 1.65), uWindSpeedResponse);
-          vec3 phase = vec3(dot(world.xz, d0), dot(world.xz, d1), dot(world.xz, d2)) * k
-            - uTime * uWaveSpeed * windRate * k * vec3(1.0, 0.92, 0.84) + uPhases;
-          vec3 weights = vec3(0.55, 0.28, 0.17);
-          vec3 s = sin(phase);
-          vec3 c = cos(phase);
-          vec2 horizontal = (
-            c.x * weights.x * d0
-            + c.y * weights.y * d1
-            + c.z * weights.z * d2
-          ) * uWaveHeight * uWaveChoppiness;
-          float vertical = dot(s, weights) * uWaveHeight;
-          vec3 slopes = c * weights * k * uWaveHeight;
-          vec2 gradient = slopes.x * d0 + slopes.y * d1 + slopes.z * d2;
-          world.xz -= horizontal;
+          float baseAngle = atan(uDirection.y, uDirection.x);
+          float spread = mix(0.15, 1.2, uWaveSpread);
+          float vertical = 0.0;
+          vec2 horizontal = vec2(0.0);
+          float dydx = 0.0;
+          float dydz = 0.0;
+          float count = max(float(uWaveCount), 1.0);
+          for (int i = 0; i < MAX_WAVES; i++) {
+            if (i >= uWaveCount) { break; }
+            vec4 w = uWaves[i];
+            float angle = baseAngle + w.x * spread;
+            vec2 dir = vec2(cos(angle), sin(angle));
+            float lambda = max(uWaveLength * w.y, 0.001);
+            float k = 6.28318530718 / lambda;
+            float omega = k * uWaveSpeed * uWindRate * sqrt(w.y);
+            float theta = k * dot(world.xz, dir) - omega * uTime + w.w;
+            float amplitude = uWaveHeight * w.z;
+            float s = sin(theta);
+            float c = cos(theta);
+            vertical += amplitude * s;
+            dydx += amplitude * k * dir.x * c;
+            dydz += amplitude * k * dir.y * c;
+            horizontal += dir * (uWaveChoppiness * s / (k * count));
+          }
+          world.xz += horizontal;
           world.y += vertical;
           vWorldPosition = world;
-          vWaterNormal = normalize(vec3(-gradient.x, 1.0, -gradient.y));
-          vCrest = dot(s, weights);
+          vWaterNormal = normalize(vec3(-dydx, 1.0, -dydz));
+          vCrest = vertical / max(uWaveHeight, 0.001);
           gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
         }
       `,
       fragmentShader: `
-        uniform float uTime, uSize, uWaveHeight, uWaveSpeed, uRipple, uFoam, uShoreFoam, uShoreWidth;
-        uniform float uWindStrength, uWindSpeedResponse;
-        uniform float uReflectionStrength, uSunIntensity, uHasHeight;
+        #define HEIGHT_GRID ${HEIGHT_GRID}
+        uniform float uTime, uSize, uWaveHeight, uRipple, uFoam, uShoreFoam, uShoreWidth, uDepthFade;
+        uniform float uWindRate, uSunGlitter, uSpecularPower, uReflectionStrength, uSunIntensity, uHasHeight;
         uniform vec2 uDirection;
-        uniform vec3 uWaterColor, uShallowColor, uFoamColor, uReflectionColor;
+        uniform vec3 uWaterColor, uShallowColor, uFoamColor, uReflectionColor, uSkyZenithColor, uSkyHorizonColor;
         uniform vec3 uSunDirection, uSunColor;
         uniform sampler2D uHeightMap;
-        varying vec3 vWorldPosition, vWaterNormal;
+        varying vec3 vWorldPosition;
+        varying vec3 vWaterNormal;
         varying float vCrest;
 
         float hash(vec2 p) {
@@ -171,45 +268,61 @@ export const waterOcean = defineGenerator<WaterOceanParams, WaterWaves>({
             mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0)), f.x), f.y);
         }
         float heightAt(vec2 uv) {
-          vec2 p = clamp(uv, 0.0, 1.0) * 64.0;
+          float g = float(HEIGHT_GRID - 1);
+          vec2 p = clamp(uv, 0.0, 1.0) * g;
           vec2 cell = floor(p);
           vec2 f = fract(p);
-          vec2 a = (cell + 0.5) / 65.0;
-          vec2 b = (min(cell + 1.0, 64.0) + 0.5) / 65.0;
+          vec2 a = (cell + 0.5) / float(HEIGHT_GRID);
+          vec2 b = (min(cell + 1.0, g) + 0.5) / float(HEIGHT_GRID);
           return mix(mix(texture2D(uHeightMap, a).r, texture2D(uHeightMap, vec2(b.x, a.y)).r, f.x),
             mix(texture2D(uHeightMap, vec2(a.x, b.y)).r, texture2D(uHeightMap, b).r, f.x), f.y);
         }
+
         void main() {
-          vec2 p = vWorldPosition.xz;
-          float windRate = mix(1.0, clamp(uWindStrength, 0.25, 1.65), uWindSpeedResponse);
-          float drift = uTime * uWaveSpeed * windRate * 0.065;
-          float warp = noise(p * 0.045 + vec2(drift * 0.1, 0.0));
+          vec3 normal = normalize(vWaterNormal);
+          float drift = uTime * 0.05 * uWindRate;
+          float warp = noise(vWorldPosition.xz * 0.045 + vec2(drift, 0.0));
           vec2 rippleDir = normalize(uDirection + vec2(0.0001));
           vec2 rippleCross = vec2(-rippleDir.y, rippleDir.x);
-          float r1 = sin(dot(p, rippleDir) * 0.14 + dot(p, rippleCross) * 0.025 - drift + warp * 3.0);
-          float r2 = sin(dot(p, rippleCross) * 0.19 - drift * 0.8 - warp * 2.5);
+          float r1 = sin(dot(vWorldPosition.xz, rippleDir) * 0.14 + warp * 3.0 - drift * 2.0);
+          float r2 = sin(dot(vWorldPosition.xz, rippleCross) * 0.19 - warp * 2.5 - drift * 1.5);
           vec3 rippleNormal = vec3(
             rippleDir.x * r1 + rippleCross.x * r2 * 0.65,
             0.0,
             rippleDir.y * r1 + rippleCross.y * r2 * 0.65
-          ) * 0.11 * uRipple;
-          vec3 normal = normalize(vWaterNormal + rippleNormal);
+          ) * 0.09 * uRipple;
+          normal = normalize(normal + rippleNormal);
+
           vec3 viewDir = normalize(cameraPosition - vWorldPosition);
-          float depth = vWorldPosition.y - heightAt(p / uSize + 0.5);
-          float shallow = uHasHeight * (1.0 - smoothstep(0.0, uShoreWidth * 3.0, max(depth, 0.0)));
-          vec3 color = mix(uWaterColor, uShallowColor, shallow * 0.85);
+          float terrainHeight = heightAt(vWorldPosition.xz / uSize + 0.5);
+          float waterDepth = max(vWorldPosition.y - terrainHeight, 0.0);
+          float hasHeight = step(0.5, uHasHeight);
+          float deep = hasHeight > 0.5 ? clamp(waterDepth / max(uDepthFade, 0.001), 0.0, 1.0) : 1.0;
+          vec3 body = mix(uShallowColor, uWaterColor, deep);
+          body *= mix(1.0, 0.85, deep);
+
           float facing = max(dot(normal, viewDir), 0.0);
-          float fresnel = pow(1.0 - facing, 3.0);
-          color = mix(color, uReflectionColor, uReflectionStrength * (0.12 + 0.55 * fresnel));
-          float diffuse = 0.75 + 0.25 * max(dot(normal, uSunDirection), 0.0);
-          color *= diffuse * (0.96 + vCrest * 0.08 + uRipple * 0.04 * r1 * r2);
-          float specular = pow(max(dot(reflect(-uSunDirection, normal), viewDir), 0.0), 64.0);
-          color += uSunColor * specular * uSunIntensity * uReflectionStrength;
-          float crest = smoothstep(0.48, 0.78, vCrest) * uFoam * smoothstep(0.0, 2.0, uWaveHeight);
-          float shore = uHasHeight * smoothstep(0.0, uShoreWidth * 0.15, depth)
-            * (1.0 - smoothstep(uShoreWidth * 0.35, uShoreWidth, depth)) * uShoreFoam;
-          float broken = 0.45 + 0.55 * noise(p * 0.12 - uDirection * drift);
-          color = mix(color, uFoamColor, clamp(max(crest * broken, shore * broken), 0.0, 1.0));
+          float fresnel = pow(1.0 - facing, 4.0);
+          vec3 reflected = reflect(-viewDir, normal);
+          float skyT = clamp(reflected.y * 0.5 + 0.5, 0.0, 1.0);
+          vec3 sky = mix(uSkyHorizonColor, uSkyZenithColor, pow(skyT, 1.5));
+          sky = mix(sky, uReflectionColor, 0.35);
+          float sunGlow = pow(max(dot(reflected, uSunDirection), 0.0), uSpecularPower);
+          sky += uSunColor * sunGlow * uSunIntensity * uSunGlitter;
+          float reflection = clamp(fresnel * (0.35 + 0.65 * uReflectionStrength) + uReflectionStrength * 0.08, 0.0, 1.0);
+          vec3 color = mix(body, sky, reflection);
+          color *= 0.82 + 0.18 * max(dot(normal, uSunDirection), 0.0);
+
+          float specular = pow(max(dot(reflect(-uSunDirection, normal), viewDir), 0.0), uSpecularPower);
+          color += uSunColor * specular * uSunIntensity * (0.35 + uSunGlitter);
+
+          float crestNoise = noise(vWorldPosition.xz * 0.09 - uDirection * uTime * 0.04);
+          float crest = smoothstep(0.35, 0.85, vCrest) * uFoam * smoothstep(0.0, 2.0, uWaveHeight);
+          crest *= 0.55 + 0.45 * crestNoise;
+          float shore = hasHeight * (1.0 - smoothstep(0.0, max(uShoreWidth, 0.001) * 2.0, waterDepth)) * uShoreFoam;
+          shore *= 0.5 + 0.5 * noise(vWorldPosition.xz * 0.15 + uTime * 0.12);
+          color = mix(color, uFoamColor, clamp(max(crest, shore), 0.0, 1.0));
+
           gl_FragColor = vec4(color, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -219,38 +332,26 @@ export const waterOcean = defineGenerator<WaterOceanParams, WaterWaves>({
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = "Water and ocean";
     mesh.frustumCulled = false;
-    const baseDirection = new THREE.Vector2();
-    const windDirection = new THREE.Vector2();
+
+    function applyMotion(context: Context): void {
+      const motion = resolveWaterMotion(params, context.fields, context.time.t);
+      uniforms.uDirection.value.set(motion.direction[0], motion.direction[1]);
+      uniforms.uWindRate.value = motion.windRate;
+    }
 
     function update(context: Context): void {
       currentContext = context;
       uniforms.uTime.value = context.time.t;
       mesh.scale.set(params.size, 1, params.size);
       mesh.position.y = params.waterLevel;
-      const radians = THREE.MathUtils.degToRad(params.waveDirection);
-      baseDirection.set(Math.cos(radians), Math.sin(radians));
+      applyMotion(context);
+
       const windField = context.fields.get<WindSample>(params.windField);
       const wind = windField?.sample(0, params.waterLevel, 0, context.time.t);
       if (wind && (!Number.isFinite(wind.x) || !Number.isFinite(wind.z))) {
         throw new Error("Water wind direction must be finite");
       }
-      windDirection.set(wind?.x ?? 0, wind?.z ?? 0);
-      uniforms.uDirection.value.copy(baseDirection);
-      const fieldDirection = windField?.metadata?.directionDegrees;
-      if (typeof fieldDirection === "number" && Number.isFinite(fieldDirection)) {
-        const angle = THREE.MathUtils.degToRad(fieldDirection);
-        windDirection.set(Math.cos(angle), Math.sin(angle));
-      }
-      if (windDirection.lengthSq() > 1e-10) {
-        windDirection.normalize();
-        uniforms.uDirection.value.lerp(windDirection, params.windInfluence);
-        if (uniforms.uDirection.value.lengthSq() < 1e-10) uniforms.uDirection.value.copy(baseDirection);
-        else uniforms.uDirection.value.normalize();
-      }
-      const windMagnitude = wind ? Math.hypot(wind.x, wind.z) : 0;
-      uniforms.uWindStrength.value = windMagnitude > 1e-8
-        ? THREE.MathUtils.clamp(0.55 + Math.sqrt(windMagnitude) * 0.12, 0.25, 1.65)
-        : 1;
+
       const sun = context.fields.get<SunSample>("field.sun")?.sample(0, params.waterLevel, 0, context.time.t);
       if (sun) {
         if (![sun.direction.x, sun.direction.y, sun.direction.z, sun.color.r, sun.color.g, sun.color.b, sun.intensity]
@@ -267,6 +368,7 @@ export const waterOcean = defineGenerator<WaterOceanParams, WaterWaves>({
         uniforms.uSunColor.value.setRGB(1, 1, 1);
         uniforms.uSunIntensity.value = 1;
       }
+
       const height = context.fields.get<number>("field.height");
       uniforms.uHasHeight.value = height ? 1 : 0;
       if (height) {
@@ -291,6 +393,7 @@ export const waterOcean = defineGenerator<WaterOceanParams, WaterWaves>({
       heightTexture.dispose();
       throw error;
     }
+
     return {
       root: mesh,
       update(_dt, context) { update(context); },
@@ -300,18 +403,22 @@ export const waterOcean = defineGenerator<WaterOceanParams, WaterWaves>({
         uniforms.uWaveHeight.value = params.waveHeight;
         uniforms.uWaveLength.value = Math.max(params.waveLength, 4 * params.size / params.resolution);
         uniforms.uWaveSpeed.value = params.waveSpeed;
-        uniforms.uWindSpeedResponse.value = params.windSpeedResponse;
-        uniforms.uWaveChoppiness.value = params.waveChoppiness;
         uniforms.uWaveSpread.value = params.waveSpread;
+        uniforms.uWaveChoppiness.value = params.waveChoppiness;
         uniforms.uRipple.value = params.rippleStrength;
         uniforms.uFoam.value = params.foamStrength;
         uniforms.uShoreFoam.value = params.shoreFoam;
         uniforms.uShoreWidth.value = params.shoreWidth;
+        uniforms.uDepthFade.value = params.depthFade;
+        uniforms.uSunGlitter.value = params.sunGlitter;
         uniforms.uWaterColor.value.set(params.waterColor);
         uniforms.uShallowColor.value.set(params.shallowColor);
         uniforms.uFoamColor.value.set(params.foamColor);
         uniforms.uReflectionColor.value.set(params.reflectionColor);
+        uniforms.uSkyZenithColor.value.set(params.skyZenithColor);
+        uniforms.uSkyHorizonColor.value.set(params.skyHorizonColor);
         uniforms.uReflectionStrength.value = params.reflectionStrength;
+        uniforms.uSpecularPower.value = params.specularPower;
         if (changed.size !== undefined || changed.waterLevel !== undefined
           || changed.waveDirection !== undefined || changed.windInfluence !== undefined
           || changed.windSpeedResponse !== undefined) {
@@ -325,4 +432,80 @@ export const waterOcean = defineGenerator<WaterOceanParams, WaterWaves>({
       },
     };
   },
+});
+
+export { waterHeightField, waterOceanGenerator };
+
+export const waterOcean = defineBundle<WaterOceanParams>({
+  id: "water-ocean",
+  apiVersion: 1,
+  title: "Water and ocean",
+  version: "0.2.0",
+  schema: waterSchema,
+  presets: [
+    {
+      id: "water-calm",
+      title: "Calm sea",
+      params: {
+        seaState: "calm",
+        waveCount: 20,
+        waveHeight: 4,
+        waveLength: 180,
+        waveSpeed: 4,
+        rippleStrength: 0.25,
+        foamStrength: 0.08,
+        waveChoppiness: 0.2,
+        waveSpread: 0.35,
+        sunGlitter: 0.35,
+      },
+    },
+    {
+      id: "water-coastal",
+      title: "Coastal shallows",
+      params: {
+        seaState: "moderate",
+        waveCount: 24,
+        waveHeight: 6,
+        waveLength: 110,
+        waveSpeed: 6,
+        rippleStrength: 0.4,
+        foamStrength: 0.22,
+        shoreFoam: 0.55,
+        shoreWidth: 4,
+        waterColor: "#176c80",
+        shallowColor: "#6ac9ba",
+        waveChoppiness: 0.5,
+        waveSpread: 0.45,
+        depthFade: 10,
+      },
+    },
+    {
+      id: "water-stormy",
+      title: "Stormy ocean",
+      params: {
+        seaState: "storm",
+        waveCount: 32,
+        waveHeight: 22,
+        waveLength: 130,
+        waveSpeed: 15,
+        rippleStrength: 0.8,
+        foamStrength: 0.8,
+        waterColor: "#203f50",
+        shallowColor: "#497a80",
+        reflectionColor: "#8aa9b2",
+        waveChoppiness: 0.9,
+        waveSpread: 0.8,
+        windSpeedResponse: 0.85,
+        sunGlitter: 0.7,
+      },
+    },
+  ],
+  members: [waterHeightField, waterOceanGenerator],
+  provides: ["water-ocean", "field.waterHeight"],
+  requires: [
+    { capability: "field.wind", optional: true },
+    { capability: "field.turbulence", optional: true },
+    { capability: "field.sun", optional: true },
+    { capability: "field.height", optional: true },
+  ],
 });

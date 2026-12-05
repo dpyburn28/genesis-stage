@@ -1,59 +1,92 @@
 # Water and ocean
 
-A seeded, animated finite water surface for Gen-Stage. It reads `field.wind`,
-`field.sun` and `field.height` optionally, and works without them. The generator
-provides no water-height field or physics.
+A seeded, animated ocean surface for Gen-Stage, packaged as a bundle: a
+`water-ocean` generator that renders the surface and a `field.waterHeight` field
+that other elements can sample. It reads `field.wind`, `field.turbulence`,
+`field.sun` and `field.height` optionally and works without them.
 
-Controls include surface size and resolution, water level, wave height, length,
-speed and direction, wind influence, choppiness, directional spread, wind speed
-response, ripples, crest and shoreline foam, shallow depth range, four colors
-and reflection strength. Visual controls update live;
-resolution rebuilds the surface and seed regenerates its wave phases. Numeric
-controls can be used in scores. Presets: Calm sea, Coastal shallows and Stormy
-ocean.
+The surface is a **statistical Gerstner wave field**: `generate` builds a seeded,
+log-spaced spectrum of many directional waves (default 24, up to 32), and the
+vertex shader sums them with true Gerstner displacement and analytical normals.
+This produces sharp crests, wave groups and irregular chop rather than three
+aligned sine humps. `waveHeight`, `waveLength`, `waveSpeed`, `waveDirection`,
+`waveSpread` and `waveChoppiness` scale the normalized spectrum live.
+
+Shading adds depth-based color with absorption between deep and shallow water, a
+soft shoreline and animated whitecaps, and a Fresnel reflection of a seeded
+procedural sky gradient with sun glitter. The surface is opaque and depth-tested;
+there is no refraction or scene reflection.
+
+## Roles
+
+- **Generator `water-ocean`** — the visible water surface.
+- **Field `field.waterHeight`** — the CPU water surface height, so other
+  elements can sit on or respond to the waves.
+- **Provides:** `water-ocean`, `field.waterHeight`.
+- **Requires (all optional):** `field.wind`, `field.turbulence`, `field.sun`,
+  `field.height`.
+
+The field and the shader evaluate the same Gerstner sum, so a sampled height
+matches the rendered surface at the queried coordinate. Horizontal Gerstner
+displacement is visual only; the sampler returns the undisplaced height.
+
+## Controls
 
 | Controls | Purpose |
 | --- | --- |
-| `seed` | Seeded wave phases and direction offsets |
-| `size`, `resolution`, `waterLevel` | Surface footprint, mesh subdivisions and height |
-| `waveHeight`, `waveLength`, `waveSpeed`, `waveDirection`, `windInfluence` | Large-wave shape and wind-aligned motion |
-| `waveChoppiness`, `waveSpread`, `windSpeedResponse` | Lateral wave flow, directional variety and wind-energy response |
-| `rippleStrength`, `foamStrength`, `shoreFoam`, `shoreWidth` | Surface detail and approximate foam |
-| `waterColor`, `shallowColor`, `foamColor`, `reflectionColor`, `reflectionStrength` | Surface styling |
+| `seed` | Seeded wave spectrum (regenerate) |
+| `size`, `resolution` | Surface footprint and mesh subdivisions (resolution rebuilds) |
+| `waterLevel` | World-space mean water height |
+| `seaState` | `calm` / `moderate` / `storm` spectrum shape (regenerate) |
+| `waveCount` | Number of Gerstner waves, 4-32 (regenerate) |
+| `waveHeight`, `waveLength` | Amplitude and dominant wavelength |
+| `waveSpeed`, `waveDirection` | Propagation rate and heading |
+| `windInfluence`, `windSpeedResponse` | How strongly wind steers direction and energy |
+| `waveChoppiness` | Gerstner steepness (crest sharpening) |
+| `waveSpread` | Directional spread of the spectrum |
+| `rippleStrength` | Fine surface detail |
+| `foamStrength`, `shoreFoam`, `shoreWidth` | Crest whitecaps and shoreline foam |
+| `depthFade` | Depth at which deep color is reached |
+| `sunGlitter`, `specularPower` | Sun highlight sparkle and focus |
+| `waterColor`, `shallowColor`, `foamColor` | Water and foam colors |
+| `reflectionColor`, `skyZenithColor`, `skyHorizonColor`, `reflectionStrength` | Procedural reflection tint and Fresnel strength |
+| `windField` | Which wind field supplies direction and energy |
 
-Run `npm run demo` and select **Coastal water** in the studio, or open
+Shape controls (`seed`, `seaState`, `waveCount`) regenerate the spectrum.
+`resolution` rebuilds the mesh. The remaining controls update live and are
+score-automatable.
+
+## Presets
+
+- **Calm sea** — long, low swells, subdued ripples and little foam.
+- **Coastal shallows** — brighter shallows, a shallow depth fade and a restrained
+  shoreline band.
+- **Stormy ocean** — a 32-wave storm spectrum with larger, faster waves, darker
+  water and strong whitecaps.
+
+## Notes and limits
+
+- **Opaque surface.** Depth color is an approximation; underwater geometry is not
+  visible and there is no refraction.
+- **Procedural reflection.** The reflection is a seeded sky gradient plus sun
+  glitter, not a reflection of the actual scene or a sampled sky texture.
+- **Finite footprint.** The mesh is a bounded square; there is no water outside
+  it. Keep coastal surfaces within the terrain footprint so the height field's
+  zero-outside behavior is not mistaken for a shoreline.
+- **CPU height sampling is approximate.** `field.waterHeight` returns the
+  undisplaced Gerstner height at the queried coordinate; at high choppiness the
+  visual surface shifts horizontally, so exact contact should use modest
+  steepness.
+- **Element seed drives the spectrum.** The field role receives no resolved-seed
+  argument, so the element's `seed` parameter chooses the wave set; changing only
+  the composition seed does not re-roll it.
+- **Cost.** Vertex cost scales with `resolution² × waveCount`; the CPU height
+  sampler evaluates `waveCount` waves per call. Keep both moderate for dense
+  consumer sampling.
+
+Run `npm run demo` and select **Coastal water**, or open
 `http://localhost:5173/water.html` for a standalone preview. **Sample: Water
 study** animates wave height, speed and foam.
 
-Fixed-seed previews: [Coastal water](../../docs/captures/water-coastal.png)
-and [Stormy ocean](../../docs/captures/water-stormy.png).
-
-The surface is opaque: depth colors are approximate and underwater objects are
-not visible. Reflection is an art-directed tint and sun highlight, not a
-reflection of the sky or scene. Foam and shallows use a 65 x 65 sampled terrain
-grid refreshed on updates, so narrow shorelines may be missed. The dune field
-returns zero outside its footprint; its bounds are not available to the water,
-so keep a coastal surface within the terrain footprint to avoid false shallows.
-The minimum effective wave length is four times the mesh spacing
-(`4 * size / resolution`), even if the configured value is smaller.
-
-The mesh uses three seeded, horizontally displaced Gerstner-style wave bands.
-When a wind field exposes direction metadata, the stable configured heading is
-used instead of rotating the ocean from each animated velocity sample; velocity
-magnitude controls propagation energy. Without metadata, the sampled horizontal
-direction is used. This remains an art-directed bounded surface, not a fluid
-solver.
-
-Waves are calculated from absolute time. Changing speed, direction or wind can
-change their phase abruptly, but backward seeks remain reproducible. The mesh
-is finite; true reflections, refraction, breaking surf, buoyancy, wakes and
-fluid simulation are not implemented. A 1920 x 1080 performance measurement
-is not a guarantee of performance on other hardware.
-
-On an Apple M2 using the integrated browser's ANGLE Metal renderer, a brief
-20-frame `requestAnimationFrame` smoke check at a 1920 x 1080 drawing buffer
-showed a 16.7 ms median interval for both 128 and 256 subdivisions, with and
-without the coastal terrain. Maximum observed intervals were 17.2-17.7 ms.
-One synchronous resolution edit took 5.8 ms to switch to 256 with terrain and
-1.1 ms to switch back to 128 without terrain. These are short, vsync-limited
-browser observations, not GPU timings or a sustained 60 fps benchmark.
+Fixed-seed previews: [Coastal water](../../docs/captures/water-coastal.png) and
+[Stormy ocean](../../docs/captures/water-stormy.png).

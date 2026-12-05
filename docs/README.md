@@ -48,6 +48,7 @@ The project's documentation, grouped by life cycle so sources of truth are easy 
 - **[Risk Register](planning/Risk%20Register.md)** — risks scored by likelihood and impact, with early warnings, mitigations and the top five to watch.
 - **[Generator Ideas](planning/Generator%20Ideas.md)** — candidate generators and the status of implemented ideas.
 - **[Visual and Weather Packages Plan](planning/Visual%20and%20Weather%20Packages%20Plan.md)** — the planned batch of generators, effects, layers, fields and simulations across the visual and weather themes.
+- **[Water and Ocean Overhaul Plan](planning/Water%20and%20Ocean%20Overhaul%20Plan.md)** — the planned high-fidelity rework of `water-ocean`: seeded Gerstner wave spectrum, depth/absorption shading, procedural reflection, and a `field.waterHeight` bundle member.
 
 ## Records — historical and completed
 

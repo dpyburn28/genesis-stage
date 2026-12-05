@@ -2,15 +2,44 @@ import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { createSeededRandom, defineField, type CompositionFile, type Context, type ScoreFile } from "@gen-stage/contract";
 import { CompositionRuntime, DefinitionRegistry, RuntimeFields, ScoreEvaluator } from "@gen-stage/runtime";
-import { waterOcean, type WaterOceanParams } from "./index";
+import {
+  buildWaterWaves,
+  waterHeightAt,
+  waterOcean,
+  waterOceanGenerator,
+  type WaterOceanParams,
+  type WaterWaves,
+} from "./index";
 
 const params: WaterOceanParams = {
-  seed: 42, size: 1000, resolution: 128, waterLevel: 10, waveHeight: 5,
-  waveLength: 100, waveSpeed: 8, waveDirection: 0, windInfluence: 0.5,
-  waveChoppiness: 0.65, waveSpread: 0.55, windSpeedResponse: 0.55,
-  rippleStrength: 0.4, foamStrength: 0.3, shoreFoam: 0.5, shoreWidth: 12,
-  waterColor: "#125b71", shallowColor: "#55b4ae", foamColor: "#e5f4ed",
-  reflectionColor: "#a9cddd", reflectionStrength: 0.5,
+  seed: 42,
+  size: 1000,
+  resolution: 128,
+  waterLevel: 10,
+  seaState: "moderate",
+  waveCount: 24,
+  waveHeight: 8,
+  waveLength: 100,
+  waveSpeed: 8,
+  waveDirection: 0,
+  windInfluence: 0.5,
+  waveChoppiness: 0.6,
+  waveSpread: 0.55,
+  windSpeedResponse: 0.55,
+  rippleStrength: 0.4,
+  foamStrength: 0.3,
+  shoreFoam: 0.5,
+  shoreWidth: 12,
+  depthFade: 18,
+  sunGlitter: 0.5,
+  waterColor: "#125b71",
+  shallowColor: "#55b4ae",
+  foamColor: "#e5f4ed",
+  reflectionColor: "#a9cddd",
+  skyZenithColor: "#3f7fb5",
+  skyHorizonColor: "#c3d9e6",
+  reflectionStrength: 0.5,
+  specularPower: 220,
   windField: "field.wind",
 };
 
@@ -22,22 +51,47 @@ function context(fields = new RuntimeFields(), t = 0): Context {
 }
 
 describe("water and ocean", () => {
-  it("uses the resolved seed and keeps all presets within schema ranges", () => {
-    const services = { fields: new RuntimeFields(), random: createSeededRandom };
-    const waves = waterOcean.generate(params, 123, services);
-    expect(waterOcean.generate({ ...params, seed: 999 }, 123, services)).toEqual(waves);
-    expect(waterOcean.generate(params, 124, services)).not.toEqual(waves);
-    expect([...waves.phases, ...waves.angles].every(Number.isFinite)).toBe(true);
+  it("builds a deterministic seeded spectrum and keeps presets in range", () => {
+    const first = buildWaterWaves(params, createSeededRandom(123));
+    expect(buildWaterWaves(params, createSeededRandom(123))).toEqual(first);
+    expect(buildWaterWaves(params, createSeededRandom(124))).not.toEqual(first);
+    expect(first.count).toBe(params.waveCount);
+    expect([...first.packed].every(Number.isFinite)).toBe(true);
+
+    const amplitude = first.waves.reduce((sum, wave) => sum + wave.amplitude, 0);
+    expect(amplitude).toBeCloseTo(1, 5);
+
     for (const preset of [{ id: "default", params: {} }, ...(waterOcean.presets ?? [])]) {
       for (const [key, value] of Object.entries({ ...params, ...preset.params })) {
-        const descriptor = waterOcean.schema[key as keyof WaterOceanParams];
-        if ((descriptor.type === "number" || descriptor.type === "integer" || descriptor.type === "seed")
+        const descriptor = (waterOcean.schema as Record<string, { type: string; min?: number; max?: number }>)[key];
+        if (descriptor && (descriptor.type === "number" || descriptor.type === "integer" || descriptor.type === "seed")
           && typeof value === "number") {
           expect(value, `${preset.id}.${key}`).toBeGreaterThanOrEqual(descriptor.min ?? -Infinity);
           expect(value, `${preset.id}.${key}`).toBeLessThanOrEqual(descriptor.max ?? Infinity);
         }
       }
     }
+  });
+
+  it("evaluates the Gerstner height with the expected phase", () => {
+    const waves: WaterWaves = {
+      count: 1,
+      packed: new Float32Array([0, 1, 1, 0]),
+      waves: [{ angleOffset: 0, wavelengthRatio: 1, amplitude: 1, phase: 0 }],
+    };
+    const motion = { direction: [1, 0] as [number, number], windRate: 1 };
+    const staticParams = { ...params, waveHeight: 2, waveLength: 100, waveSpeed: 0, waterLevel: 5 };
+    expect(waterHeightAt(0, 0, 0, staticParams, waves, motion)).toBeCloseTo(5);
+    expect(waterHeightAt(25, 0, 0, staticParams, waves, motion)).toBeCloseTo(7);
+    expect(waterHeightAt(50, 0, 0, staticParams, waves, motion)).toBeCloseTo(5);
+    expect(waterHeightAt(75, 0, 0, staticParams, waves, motion)).toBeCloseTo(3);
+  });
+
+  it("uses the resolved seed for the fallback wave set", () => {
+    const services = { fields: new RuntimeFields(), random: createSeededRandom };
+    const waves = waterOceanGenerator.generate(params, 123, services);
+    expect(waterOceanGenerator.generate({ ...params, seed: 999 }, 123, services)).toEqual(waves);
+    expect(waterOceanGenerator.generate(params, 124, services)).not.toEqual(waves);
   });
 
   it("updates terrain samples over time and falls back when fields disappear", () => {
@@ -47,20 +101,21 @@ describe("water and ocean", () => {
     fields.set("field.sun", { sample: () => ({
       direction: { x: 0, y: 2, z: 0 }, color: new THREE.Color("#ff8000"), intensity: 2,
     }) });
-    const waves = waterOcean.generate(params, 123, { fields, random: createSeededRandom });
-    const instance = waterOcean.create(waves, context(fields), params);
+    const waves = waterOceanGenerator.generate(params, 123, { fields, random: createSeededRandom });
+    const instance = waterOceanGenerator.create(waves, context(fields), params);
     const material = (instance.root as THREE.Mesh).material as THREE.ShaderMaterial;
     const uniforms = material.uniforms;
     const grid = uniforms.uHeightMap.value.image.data as Float32Array;
     expect(grid[0]).toBe(-1000);
-    expect(grid[32 * 65 + 32]).toBe(0);
+    expect(grid[64 * 129 + 64]).toBe(0);
     expect(uniforms.uDirection.value.x).toBeCloseTo(Math.SQRT1_2);
     expect(uniforms.uDirection.value.y).toBeCloseTo(Math.SQRT1_2);
-    expect(uniforms.uWindStrength.value).toBeGreaterThan(0.55);
+    expect(uniforms.uWindRate.value).toBeGreaterThan(0.5);
+    expect(uniforms.uWindRate.value).toBeLessThan(1.5);
     expect(uniforms.uSunDirection.value.y).toBe(1);
     expect(uniforms.uSunIntensity.value).toBe(2);
     instance.update?.(0, context(fields, 8));
-    expect(grid[32 * 65 + 32]).toBe(8);
+    expect(grid[64 * 129 + 64]).toBe(8);
     expect(uniforms.uTime.value).toBe(8);
     fields.clear();
     instance.update?.(0, context(fields, 3));
@@ -74,8 +129,8 @@ describe("water and ocean", () => {
     const fields = new RuntimeFields();
     fields.set("field.wind", { sample: () => ({ x: -1, y: 0, z: 0 }) });
     const settings = { ...params, size: 3000, resolution: 32, waveLength: 20, windInfluence: 0.5 };
-    const waves = waterOcean.generate(settings, 123, { fields, random: createSeededRandom });
-    const instance = waterOcean.create(waves, context(fields), settings);
+    const waves = waterOceanGenerator.generate(settings, 123, { fields, random: createSeededRandom });
+    const instance = waterOceanGenerator.create(waves, context(fields), settings);
     const uniforms = ((instance.root as THREE.Mesh).material as THREE.ShaderMaterial).uniforms;
     expect(uniforms.uDirection.value.toArray()).toEqual([1, 0]);
     expect(uniforms.uWaveLength.value).toBe(375);
@@ -96,17 +151,17 @@ describe("water and ocean", () => {
         return { x: 20 * Math.cos(value), y: 0, z: 20 * Math.sin(value) };
       },
     });
-    const instance = waterOcean.create(
-      waterOcean.generate(params, 123, { fields, random: createSeededRandom }),
+    const instance = waterOceanGenerator.create(
+      waterOceanGenerator.generate(params, 123, { fields, random: createSeededRandom }),
       context(fields),
       params,
     );
     const uniforms = ((instance.root as THREE.Mesh).material as THREE.ShaderMaterial).uniforms;
     const direction = uniforms.uDirection.value.clone();
-    const speed = uniforms.uWindStrength.value;
+    const rate = uniforms.uWindRate.value;
     instance.update?.(0, context(fields, 2));
     expect(uniforms.uDirection.value).toEqual(direction);
-    expect(uniforms.uWindStrength.value).toBeCloseTo(speed);
+    expect(uniforms.uWindRate.value).toBeCloseTo(rate);
     expect(Math.abs(uniforms.uDirection.value.y)).toBeGreaterThan(0.7);
     instance.dispose();
   });
