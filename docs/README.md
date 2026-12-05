@@ -47,11 +47,13 @@ The project's documentation, grouped by life cycle so sources of truth are easy 
 - **[Roadmap With Milestones](planning/Roadmap%20With%20Milestones.md)** — milestones, follow-up work including the [audio implementation plan](planning/Roadmap%20With%20Milestones.md#audio-implementation-plan), exit criteria and gates.
 - **[Risk Register](planning/Risk%20Register.md)** — risks scored by likelihood and impact, with early warnings, mitigations and the top five to watch.
 - **[Generator Ideas](planning/Generator%20Ideas.md)** — candidate generators and the status of implemented ideas.
+- **[Visual and Weather Packages Plan](planning/Visual%20and%20Weather%20Packages%20Plan.md)** — the planned batch of generators, effects, layers, fields and simulations across the visual and weather themes.
 
 ## Records — historical and completed
 
 - **[M0 Findings](records/M0%20Findings.md)** — the one-page M0 demo: what the audit changed, the decisions, the port map and the next milestone.
 - **[Generator Audit](records/Generator%20Audit.md)** — the audit template and real audits of wind, grass, dune terrain, sand, sun, skies, dither, datamosh and tree, with a port map and sequence.
+- **[Desert Terrain Overhaul Plan](records/Desert%20Terrain%20Overhaul%20Plan.md)** — the completed high-fidelity rework of the `terrain`/`field.height` bundle: layered gradient-noise dune field, angle-of-repose slip faces, re-scoped schema, and sun-keyed shading.
 - **[Foundational Role Packages Plan](records/Foundational%20Role%20Packages%20Plan.md)** — the plan for lighting rigs, modulators, shading layers, fields and effects.
 - **[Fog Banks Implementation Plan](records/Fog%20Banks%20Implementation%20Plan.md)** — implemented schema, render approach, milestones and verification for fog banks.
 - **[Rock Formations Implementation Plan](records/Rock%20Formations%20Implementation%20Plan.md)** — implemented scope, placement, geometry, milestones and verification for rock formations.

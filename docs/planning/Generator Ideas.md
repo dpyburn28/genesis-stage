@@ -10,12 +10,65 @@ and note major deferred features. Keep detailed plans and milestones elsewhere.
 
 ## Ideas
 
-### Mushroom colonies
-
-Clusters with varied caps and stems that grow through a scored performance.
-Controls could include species, density, age and palette.
+New generator, effect, layer, field and simulation ideas are collected in the
+[Visual and Weather Packages Plan](Visual%20and%20Weather%20Packages%20Plan.md).
 
 ## In progress
+
+### Mushroom colonies
+
+Clusters with varied caps and stems that grow through both age and a scored
+performance. Controls include species, density, age and palette.
+
+- Plan: [Visual and Weather Packages Plan](Visual%20and%20Weather%20Packages%20Plan.md)
+
+### Falling leaves
+
+Wind-coupled drifting leaves for a seasonal look. Controls include count, leaf
+shape, wind coupling, fall speed and palette.
+
+- Plan: [Visual and Weather Packages Plan](Visual%20and%20Weather%20Packages%20Plan.md)
+
+### Crystals
+
+Clustered crystal or ice formations. Controls include cluster size, elongation,
+color and reflectivity.
+
+- Plan: [Visual and Weather Packages Plan](Visual%20and%20Weather%20Packages%20Plan.md)
+
+### Aurora
+
+Shader-driven aurora curtains for night scenes. Controls include band count,
+color, intensity and motion.
+
+- Plan: [Visual and Weather Packages Plan](Visual%20and%20Weather%20Packages%20Plan.md)
+
+### Storm (bundle)
+
+A lightning generator, a deterministic flash light and a shared flow field in
+one bundle, matching the sun and terrain bundle pattern.
+
+- Plan: [Visual and Weather Packages Plan](Visual%20and%20Weather%20Packages%20Plan.md)
+
+### Flocking birds (simulation)
+
+The time-based bird generator is replaced by a seeded boid simulation with
+checkpoint replay, keeping the `flocking-birds` ID.
+
+- Plan: [Visual and Weather Packages Plan](Visual%20and%20Weather%20Packages%20Plan.md)
+
+### Smoke
+
+A rising plume and embers advected by the shared wind, with a campfire bundle as
+a follow-on.
+
+- Plan: [Visual and Weather Packages Plan](Visual%20and%20Weather%20Packages%20Plan.md)
+
+### Ripple
+
+Expanding surface waves that feed the water surface.
+
+- Plan: [Visual and Weather Packages Plan](Visual%20and%20Weather%20Packages%20Plan.md)
 
 ### Versatile sky and atmosphere
 

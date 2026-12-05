@@ -137,6 +137,8 @@ The port is a rewrite, not a copy. Three-World is r128 with `window.*` globals a
 
 **Parity test.** Fixed parameters and wind direction; sample heights at a grid of points and compare with `getHeightAt` within tolerance. Fixed camera and sun; compare a desert capture. Changing wind direction rotates the dunes, not only the ripples.
 
+> **Update:** the dune terrain has since been overhauled — layered gradient noise, domain warping, morphological types and analytic angle-of-repose slip faces. See the [Desert Terrain Overhaul Plan](Desert%20Terrain%20Overhaul%20Plan.md).
+
 ---
 
 ## Audit: Sand particles
