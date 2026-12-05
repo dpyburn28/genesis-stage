@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Gen-Stage professional generative scene studio prototype." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <title>Gen-Stage Studio</title>
+  </head>
+  <body data-standalone-concept="studio">
+    <main class="revised-pro-page">
+      <div class="revised-pro-frame">
+        <header class="rp-appbar">
+          <a class="rp-logo" href="/"><i></i><strong>GEN—STAGE</strong></a>
+          <button type="button" class="rp-project-button"><small>PROJECT FOLDER</small><strong>Wind Studies</strong></button>
+          <label class="rp-app-field"><span>Composition</span><select><option>wind-study-04</option><option>meadow-study</option></select></label>
+          <button type="button">Save</button>
+          <button type="button">Save as</button>
+          <label class="rp-app-field"><span>Variation</span><select><option>Base composition</option><option>Dusk variation</option></select></label>
+          <button type="button">New variation</button>
+          <button type="button">Save variation</button>
+          <span class="rp-divider"></span>
+          <button type="button">Undo</button>
+          <button type="button">Redo</button>
+          <span class="rp-grow"></span>
+          <button class="rp-problems-button" type="button"><span>Problems</span><b>1</b></button>
+          <span class="rp-save-state"><i></i> All changes saved</span>
+          <button id="rp-clean-view" type="button">Clean view</button>
+        </header>
+
+        <aside class="rp-scene-panel">
+          <div class="rp-panel-header">
+            <div><small>COMPOSITION</small><strong>Wind Study 04</strong></div>
+          </div>
+          <div class="rp-major-tabs" role="tablist" aria-label="Composition panel">
+            <button type="button" role="tab" data-rp-left-tab="scene" aria-selected="true">Scene</button>
+            <button type="button" role="tab" data-rp-left-tab="add" aria-selected="false">Add</button>
+          </div>
+
+          <div class="rp-left-view" data-rp-left-view="scene">
+            <label class="rp-filter"><span>Filter panels</span><input type="search" placeholder="Filter scene" /></label>
+            <label class="rp-demo-select"><span>Demo scene</span><select><option>M5 world</option><option>Dynamic sky</option><option>Night sky</option><option>Grass field</option><option>Wildflower meadow</option><option>Rainy meadow</option><option>Firefly dusk</option><option>Foggy meadow</option><option>Coastal water</option><option>Stone circle</option><option>Desert outcrops</option><option>Bird flight</option><option>Desert dunes</option><option>Desert with sand</option><option>Effect slice</option><option>Guide trial</option></select></label>
+
+            <div class="rp-tree-group">
+              <button class="rp-tree-heading" type="button"><span>Environment</span><small>3</small></button>
+              <button class="rp-tree-item" type="button" data-rp-selection="Sun" data-rp-selection-key="sun"><i class="role-dot bundle"></i><span><strong>Sun</strong><small>sun-main · sun</small></span><b>Visible</b></button>
+              <button class="rp-tree-item" type="button" data-rp-selection="Wind field" data-rp-selection-key="wind"><i class="role-dot field"></i><span><strong>Wind field</strong><small>wind-main · field.wind</small></span><b>Field</b></button>
+              <button class="rp-tree-item" type="button" data-rp-selection="Density field" data-rp-selection-key="density"><i class="role-dot field"></i><span><strong>Density field</strong><small>density-main · field.density</small></span><b>Field</b></button>
+            </div>
+
+            <div class="rp-tree-group">
+              <button class="rp-tree-heading" type="button"><span>Elements</span><small>4</small></button>
+              <button class="rp-tree-item is-selected" type="button" data-rp-selection="Grass field" data-rp-selection-key="grass"><i class="role-dot generator"></i><span><strong>Grass field</strong><small>grass-main · grass</small></span><b>Visible</b></button>
+              <button class="rp-tree-child" type="button" data-rp-selection="Snow coat" data-rp-selection-key="snow"><i></i><span><strong>Snow coat</strong><small>snow-1 · layer.snow</small></span><b>Layer</b></button>
+              <button class="rp-tree-item" type="button" data-rp-selection="Stone circle" data-rp-selection-key="rocks"><i class="role-dot generator"></i><span><strong>Stone circle</strong><small>rocks-main · rock-formations</small></span><b>Visible</b></button>
+              <button class="rp-tree-item" type="button" data-rp-selection="Fireflies" data-rp-selection-key="fireflies"><i class="role-dot generator"></i><span><strong>Fireflies</strong><small>fireflies-main · fireflies</small></span><b>Visible</b></button>
+              <button class="rp-tree-item" type="button" data-rp-selection="Sand particles" data-rp-selection-key="sand"><i class="role-dot simulation"></i><span><strong>Sand particles</strong><small>sand-main · simulation.sand</small></span><b>Sim</b></button>
+            </div>
+
+            <div class="rp-tree-group">
+              <button class="rp-tree-heading" type="button"><span>Camera rigs</span><small>1</small></button>
+              <button class="rp-tree-item" type="button" data-rp-selection="Orbit camera" data-rp-selection-key="orbit"><i class="role-dot rig"></i><span><strong>Orbit camera</strong><small>orbit-main · rig.orbit</small></span><b>Active</b></button>
+            </div>
+
+            <div class="rp-tree-group">
+              <button class="rp-tree-heading" type="button"><span>Effects · ordered</span><small>2</small></button>
+              <button class="rp-tree-item" type="button" data-rp-selection="Bloom" data-rp-selection-key="bloom"><i class="role-dot effect"></i><span><strong>Bloom</strong><small>bloom-main · effect.bloom · mix 60%</small></span><b>On</b></button>
+              <button class="rp-tree-item" type="button" data-rp-selection="Color grade" data-rp-selection-key="color-grade"><i class="role-dot effect"></i><span><strong>Color grade</strong><small>grade-main · effect.color-grade · mix 100%</small></span><b>On</b></button>
+            </div>
+          </div>
+
+          <div class="rp-left-view" data-rp-left-view="add" hidden>
+            <label class="rp-filter"><span>Search definitions</span><input type="search" placeholder="Search definitions" /></label>
+            <p class="rp-add-help">Definitions are added to the base composition. Switch from a variation to add or remove entries.</p>
+            <section class="rp-add-section">
+              <small>ELEMENT, FIELD, SIMULATION, OR BUNDLE</small>
+              <label><span>Definition</span><select><option>grass · Grass field</option><option>field.wind · Wind</option><option>simulation.sand · Sand particles</option><option>sun · Sun</option></select></label>
+              <button type="button">Add element</button>
+            </section>
+            <section class="rp-add-section">
+              <small>EFFECT</small>
+              <label><span>Definition</span><select><option>effect.bloom · Bloom</option><option>effect.color-grade · Color grade</option><option>effect.dither · Dither</option><option>effect.datamosh · Datamosh</option></select></label>
+              <button type="button">Add effect</button>
+              <p>Effects run in panel order. Datamosh is live-only and nondeterministic.</p>
+            </section>
+            <section class="rp-add-section">
+              <small>CAMERA OR LIGHTING RIG</small>
+              <label><span>Definition</span><select><option>rig.orbit · Orbit</option><option>rig.path · Path</option><option>rig.three-point · Three point</option><option>rig.ambient-hemi · Ambient hemisphere</option></select></label>
+              <button type="button">Add rig</button>
+            </section>
+          </div>
+        </aside>
+
+        <section class="rp-viewport" aria-label="Scene viewport prototype">
+          <div class="rp-viewport-tools">
+            <div class="rp-tool-cluster">
+              <button type="button">Reset camera</button>
+              <button type="button">Frame scene</button>
+              <button type="button">Frame selected</button>
+            </div>
+            <div class="rp-tool-cluster">
+              <button type="button" aria-pressed="true">Move</button>
+              <button type="button" aria-pressed="false">Rotate</button>
+              <button type="button" aria-pressed="false">Scale</button>
+              <button type="button">World</button>
+              <button type="button">Deselect</button>
+            </div>
+            <div class="rp-tool-cluster">
+              <button type="button" aria-pressed="true">Grid</button>
+              <button type="button">Axes</button>
+              <button type="button">Safe frame</button>
+              <button type="button">Fit aspect</button>
+            </div>
+            <label class="rp-field-quick"><span>Field</span><select><option>Off</option><option>field.wind</option><option>field.density</option></select></label>
+            <button class="rp-rig-button" type="button">Resume camera rig</button>
+          </div>
+
+          <div class="rp-scene">
+            <div class="rp-sun"></div>
+            <div class="rp-mountain rp-mountain-a"></div>
+            <div class="rp-mountain rp-mountain-b"></div>
+            <div class="rp-grass"></div>
+            <div class="rp-selection-box"><span>grass-main</span><i></i><i></i><i></i><i></i></div>
+            <div class="rp-axis rp-axis-x"></div><div class="rp-axis rp-axis-y"></div><div class="rp-axis rp-axis-z"></div>
+          </div>
+
+          <div class="rp-viewport-footer">
+            <span>Drag to orbit · right-drag to pan · scroll to zoom</span>
+            <span>1920 × 1080</span>
+            <span>60 fps</span>
+            <span class="rp-warning">Orbit rig paused by manual control</span>
+          </div>
+        </section>
+
+        <aside class="rp-inspector">
+          <div class="rp-panel-header">
+            <div><small>INSPECTOR</small><strong id="rp-selection-name">Grass field</strong></div>
+            <div class="rp-header-actions"><button type="button">Hide</button></div>
+          </div>
+          <div class="rp-inspector-tabs" role="tablist" aria-label="Inspector sections">
+            <button type="button" role="tab" data-rp-inspector-tab="selection" aria-selected="true">Selection</button>
+            <button type="button" role="tab" data-rp-inspector-tab="camera" aria-selected="false">Camera</button>
+            <button type="button" role="tab" data-rp-inspector-tab="stage" aria-selected="false">Stage</button>
+            <button type="button" role="tab" data-rp-inspector-tab="bindings" aria-selected="false">Bindings</button>
+            <button type="button" role="tab" data-rp-inspector-tab="field" aria-selected="false">Field</button>
+          </div>
+
+          <div class="rp-inspector-view" data-rp-inspector-view="selection">
+            <section class="rp-property-group">
+              <header><strong>Variation overrides</strong><button type="button">Reset all</button></header>
+              <div class="rp-override-summary"><span><b>2</b> values differ from Base composition</span><button type="button">Review overrides</button></div>
+              <label class="rp-check-row"><span>Enabled in variation</span><input type="checkbox" checked /></label>
+            </section>
+            <section class="rp-property-group">
+              <header><strong>Preset</strong><button type="button">Save preset</button></header>
+              <label class="rp-property-row"><span>Preset</span><select><option>Meadow</option><option>Dense turf</option><option>Windswept</option></select></label>
+            </section>
+            <section class="rp-property-group">
+              <header><strong>Transform</strong><button type="button">Reset</button></header>
+              <span class="rp-axis-label">Position</span>
+              <div class="rp-vector-row"><label>X<input type="number" value="0" /></label><label>Y<input type="number" value="0" /></label><label>Z<input type="number" value="0" /></label></div>
+              <span class="rp-axis-label">Rotation</span>
+              <div class="rp-vector-row"><label>X<input type="number" value="0" /></label><label>Y<input type="number" value="0" /></label><label>Z<input type="number" value="0" /></label></div>
+              <span class="rp-axis-label">Scale</span>
+              <label class="rp-check-row"><span>Lock axes</span><input type="checkbox" checked /></label>
+              <div class="rp-vector-row"><label>X<input type="number" value="1" /></label><label>Y<input type="number" value="1" /></label><label>Z<input type="number" value="1" /></label></div>
+            </section>
+            <section class="rp-property-group">
+              <header><strong>Generation</strong><span>Schema controls</span></header>
+              <label class="rp-property-row"><span>Count</span><input type="range" min="0" max="100" value="68" /><output>18k</output></label>
+              <label class="rp-property-row is-overridden"><span>Spread <b>Override</b></span><input type="range" min="0" max="100" value="72" /><button type="button">Reset</button></label>
+              <label class="rp-property-row"><span>Height</span><input type="range" min="0" max="100" value="43" /><output>0.8</output></label>
+              <label class="rp-property-row is-overridden"><span>Color <b>Override</b></span><input type="color" value="#7f9d68" /><button type="button">Reset</button></label>
+            </section>
+            <section class="rp-property-group">
+              <header><strong>Shading layers</strong><span>Ordered</span></header>
+              <div class="rp-subentry"><span><strong>Snow coat</strong><small>snow-1 · layer.snow</small></span><button type="button">↑</button><button type="button">↓</button><button type="button">Remove</button></div>
+              <div class="rp-add-inline"><select><option>layer.color-tint · Color tint</option><option>layer.emissive-pulse · Emissive pulse</option></select><button type="button">Add layer</button></div>
+            </section>
+            <section class="rp-property-group">
+              <header><strong>Element actions</strong></header>
+              <div class="rp-action-row"><button type="button">Move up</button><button type="button">Move down</button><button type="button">Remove</button></div>
+            </section>
+            <section class="rp-property-group rp-snow-layer-controls" hidden>
+              <header><strong>Layer context</strong><span>Base color shading layer</span></header>
+              <div class="rp-layer-context">
+                <span><small>PARENT ELEMENT</small><strong>Wild grass</strong></span>
+                <span><small>DEFINITION</small><strong>layer.snow</strong></span>
+                <span><small>BLEND</small><strong>Replace</strong></span>
+              </div>
+              <label class="rp-check-row"><span>Enabled in variation</span><input id="rp-snow-enabled" type="checkbox" checked /></label>
+            </section>
+            <section class="rp-property-group rp-snow-layer-controls" hidden>
+              <header><strong>Preset</strong><button type="button">Save preset</button></header>
+              <label class="rp-property-row"><span>Preset</span><select id="rp-snow-preset"><option value="custom">Custom</option><option value="light-frost">Light frost</option><option value="heavy-snow">Heavy snow</option></select></label>
+            </section>
+            <section class="rp-property-group rp-snow-layer-controls" hidden>
+              <header><strong>Snow coat</strong><span>Uniform updates</span></header>
+              <label class="rp-property-row"><span>Color</span><input id="rp-snow-color" type="color" value="#f1f5f9" /><output id="rp-snow-color-value">#f1f5f9</output></label>
+              <label class="rp-property-row"><span>Amount</span><input id="rp-snow-amount" type="range" min="0" max="1" step="0.02" value="0.6" /><output id="rp-snow-amount-value">0.60</output></label>
+              <label class="rp-property-row"><span>UV height bias</span><input id="rp-snow-bias" type="range" min="0" max="1" step="0.01" value="0.35" /><output id="rp-snow-bias-value">0.35</output></label>
+            </section>
+            <section class="rp-property-group rp-snow-layer-controls" hidden>
+              <header><strong>Layer actions</strong><span>Ordered on Wild grass</span></header>
+              <div class="rp-action-row"><button type="button">Move up</button><button type="button">Move down</button><button id="rp-remove-snow" type="button">Remove layer</button></div>
+            </section>
+          </div>
+
+          <div class="rp-inspector-view" data-rp-inspector-view="camera" hidden>
+            <section class="rp-property-group">
+              <header><strong>Camera</strong><span class="rp-rig-status">Rig paused</span></header>
+              <span class="rp-axis-label">Position</span>
+              <div class="rp-vector-row"><label>X<input value="317" /></label><label>Y<input value="450" /></label><label>Z<input value="374" /></label></div>
+              <span class="rp-axis-label">Orientation (°)</span>
+              <div class="rp-vector-row"><label>X<input value="-30" /></label><label>Y<input value="40" /></label><label>Z<input value="0" /></label></div>
+            </section>
+            <section class="rp-property-group">
+              <header><strong>Look-at</strong></header>
+              <label class="rp-property-row"><span>Target mode</span><select><option>Point</option><option>Scene element</option><option>Free orientation</option></select></label>
+              <label class="rp-property-row"><span>Element</span><select><option>grass-main</option><option>rocks-main</option></select></label>
+            </section>
+            <section class="rp-property-group">
+              <header><strong>Lens & settings</strong></header>
+              <label class="rp-number-row"><span>FOV</span><input value="60" /></label><label class="rp-number-row"><span>Near</span><input value="0.1" /></label><label class="rp-number-row"><span>Far</span><input value="10000" /></label><label class="rp-number-row"><span>Zoom</span><input value="1" /></label>
+            </section>
+            <section class="rp-property-group">
+              <header><strong>Constraints</strong></header>
+              <label class="rp-number-row"><span>Min distance</span><input value="2" /></label><label class="rp-number-row"><span>Max distance</span><input value="10000" /></label>
+              <label class="rp-number-row"><span>Min polar</span><input value="0" /></label><label class="rp-number-row"><span>Max polar</span><input value="180" /></label>
+              <label class="rp-check-row"><span>Limit azimuth</span><input type="checkbox" /></label><label class="rp-check-row"><span>Damping</span><input type="checkbox" checked /></label><label class="rp-check-row"><span>Allow rotate</span><input type="checkbox" checked /></label><label class="rp-check-row"><span>Allow pan</span><input type="checkbox" checked /></label><label class="rp-check-row"><span>Allow zoom</span><input type="checkbox" checked /></label>
+            </section>
+          </div>
+
+          <div class="rp-inspector-view" data-rp-inspector-view="stage" hidden>
+            <section class="rp-property-group">
+              <header><strong>Stage</strong></header>
+              <label class="rp-property-row"><span>Background</span><input type="color" value="#111827" /><output>#111827</output></label>
+              <label class="rp-property-row"><span>Resolution</span><select><option>1920×1080 (16:9)</option><option>1280×720 (16:9)</option><option>1080×1920 (9:16)</option><option>1080×1080 (1:1)</option><option>Custom</option></select></label>
+              <div class="rp-vector-row"><label>W<input value="1920" /></label><label>H<input value="1080" /></label></div>
+              <label class="rp-number-row"><span>FPS</span><input value="60" /></label>
+              <div class="rp-seed-row"><label><span>Seed</span><input id="rp-stage-seed" value="48291" /></label><button id="rp-new-seed" type="button">New</button></div>
+            </section>
+          </div>
+
+          <div class="rp-inspector-view" data-rp-inspector-view="bindings" hidden>
+            <section class="rp-property-group">
+              <header><strong>Modulator bindings</strong><button type="button">Add binding</button></header>
+              <div class="rp-binding-card">
+                <div><small>TARGET</small><strong>grass-main.bladeHeight</strong></div>
+                <label><span>Modulator</span><select><option>modulator.noise</option><option>modulator.envelope</option></select></label>
+                <label class="rp-property-row"><span>Amount</span><input type="range" value="55" /><output>0.55</output></label>
+                <button type="button">Remove binding</button>
+              </div>
+              <p>Bindings occupy automatable targets and are disabled while a variation or score is active.</p>
+            </section>
+          </div>
+
+          <div class="rp-inspector-view" data-rp-inspector-view="field" hidden>
+            <section class="rp-property-group">
+              <header><strong>Field visualizer</strong></header>
+              <label class="rp-property-row"><span>Field</span><select><option>field.wind</option><option>field.density</option><option>Off</option></select></label>
+              <label class="rp-property-row"><span>Grid density</span><input type="range" value="45" /><output>12</output></label>
+              <label class="rp-property-row"><span>Extent</span><input type="range" value="35" /><output>500</output></label>
+              <label class="rp-property-row"><span>Height offset</span><input type="range" value="30" /><output>0</output></label>
+              <label class="rp-property-row"><span>Y layers</span><input type="range" value="20" /><output>1</output></label>
+              <label class="rp-property-row"><span>Layer spacing</span><input type="range" value="25" /><output>50</output></label>
+              <label class="rp-property-row"><span>Arrow scale</span><input type="range" value="40" /><output>1.0</output></label>
+              <label class="rp-property-row"><span>Opacity</span><input type="range" value="70" /><output>0.7</output></label>
+              <label class="rp-check-row"><span>Follow terrain</span><input type="checkbox" /></label>
+            </section>
+          </div>
+        </aside>
+
+        <section class="rp-score-workspace rp-live-score">
+          <header class="rp-score-header">
+            <strong class="rp-score-title">SCORE</strong>
+            <label><span>Active score</span><select><option>wind-study-score</option><option>Sample: wind study</option></select></label>
+            <button type="button">New score</button>
+            <button type="button">Save score as</button>
+            <button id="rp-score-settings-toggle" type="button" aria-pressed="false">Score settings</button>
+            <span class="rp-divider"></span>
+            <button id="rp-play-score" type="button">Play</button>
+            <button type="button">Restart</button>
+            <span id="rp-score-time">08.00 / 30.00 s</span>
+            <input id="rp-score-position" type="range" min="0" max="30" step="0.1" value="8" aria-label="Score timeline" />
+            <span class="rp-grow"></span>
+            <span class="rp-score-state"><i></i> Live draft · saved</span>
+            <button type="button">Export offline take</button>
+          </header>
+
+          <div class="rp-score-settings" hidden>
+            <label><span>Score ID</span><input value="wind-study-score" readonly /></label>
+            <label><span>Title</span><input value="Wind study" data-rp-score-edit /></label>
+            <label><span>Duration</span><input value="30" data-rp-score-edit /></label>
+            <label><span>Base composition</span><input value="wind-study-04" readonly /></label>
+            <label><span>Base variation</span><select data-rp-score-edit><option>None</option><option>Dusk variation</option></select></label>
+            <span>Metadata changes apply immediately and autosave.</span>
+          </div>
+
+          <div class="rp-integrated-editor">
+            <aside class="rp-track-list">
+              <header><strong>Tracks</strong><button id="rp-add-track" type="button">Add track</button></header>
+              <button class="rp-track-select is-selected" type="button" data-track-id="grass"><span><strong>grass-main.bladeHeight</strong><small>4 keys · Ease</small></span><b>Add key</b></button>
+              <button class="rp-track-select" type="button" data-track-id="camera"><span><strong>stage.camera.position.x</strong><small>3 keys · Linear</small></span><b>Add key</b></button>
+              <button class="rp-track-select" type="button" data-track-id="cues"><span><strong>Cues</strong><small>3 events</small></span><b>Add cue</b></button>
+              <p>Only automatable, unbound targets can be added as tracks.</p>
+            </aside>
+
+            <div class="rp-timeline-wrap">
+              <div class="rp-time-ruler"><span>0s</span><span>5s</span><span>10s</span><span>15s</span><span>20s</span><span>25s</span><span>30s</span></div>
+              <div class="rp-track-lane" data-track-lane="grass">
+                <button class="rp-key" type="button" style="left:0%" data-time="0" data-value="0.2" data-interpolation="Linear" aria-label="Key at 0 seconds"></button>
+                <button class="rp-key is-selected" type="button" style="left:26.66%" data-time="8" data-value="0.8" data-interpolation="Ease" aria-label="Key at 8 seconds"></button>
+                <button class="rp-key" type="button" style="left:62%" data-time="18.6" data-value="0.45" data-interpolation="Ease" aria-label="Key at 18.6 seconds"></button>
+                <button class="rp-key" type="button" style="left:100%" data-time="30" data-value="0.2" data-interpolation="Ease" aria-label="Key at 30 seconds"></button>
+              </div>
+              <div class="rp-track-lane" data-track-lane="camera">
+                <button class="rp-key" type="button" style="left:0%" data-time="0" data-value="317" data-interpolation="Linear" aria-label="Key at 0 seconds"></button>
+                <button class="rp-key" type="button" style="left:42%" data-time="12.6" data-value="80" data-interpolation="Ease" aria-label="Key at 12.6 seconds"></button>
+                <button class="rp-key" type="button" style="left:100%" data-time="30" data-value="317" data-interpolation="Ease" aria-label="Key at 30 seconds"></button>
+              </div>
+              <div class="rp-track-lane rp-cue-lane" data-track-lane="cues">
+                <button class="rp-cue" type="button" style="left:18%" data-time="5.4" data-action="Preset" data-detail="grass-main · Meadow">Preset</button>
+                <button class="rp-cue" type="button" style="left:52%" data-time="15.6" data-action="Variation" data-detail="Dusk variation">Variation</button>
+                <button class="rp-cue" type="button" style="left:80%" data-time="24" data-action="Enabled" data-detail="fireflies · Off">Disable</button>
+              </div>
+              <div id="rp-playhead" class="rp-live-playhead" style="left:26.66%"><span>8.0</span></div>
+            </div>
+
+            <aside class="rp-key-inspector">
+              <header><small>SELECTED KEY</small><strong id="rp-key-title">grass-main.bladeHeight</strong></header>
+              <div id="rp-key-fields">
+                <label><span>Time</span><div><input id="rp-key-time" type="number" value="8" step="0.0167" /><small>seconds</small></div></label>
+                <label><span>Value</span><input id="rp-key-value" type="number" value="0.8" step="0.01" /></label>
+                <label><span>Interpolation</span><select id="rp-key-interpolation"><option>Ease</option><option>Linear</option></select></label>
+                <div class="rp-key-actions"><button id="rp-jump-key" type="button">Move playhead here</button><button id="rp-remove-key" type="button">Remove key</button></div>
+              </div>
+              <div id="rp-cue-fields" hidden>
+                <label><span>Time</span><input id="rp-cue-time" type="number" value="5.4" step="0.0167" /></label>
+                <label><span>Action</span><select id="rp-cue-action"><option>Preset</option><option>Variation</option><option>Enable / disable</option></select></label>
+                <label><span>Target</span><select><option>grass-main</option><option>fireflies</option></select></label>
+                <label><span>Value</span><select><option>Meadow</option><option>Dusk variation</option><option>Off</option></select></label>
+                <div class="rp-key-actions"><button type="button">Move playhead here</button><button id="rp-remove-cue" type="button">Remove cue</button></div>
+              </div>
+              <p>Changes update the viewport at the current playhead and autosave after a short delay.</p>
+            </aside>
+          </div>
+
+          <footer class="rp-timeline-footer">
+            <span><b>Snapping:</b> Frames · Keys · Cues · Playhead</span>
+            <span><kbd>K</kbd> Add key at playhead</span>
+            <span><kbd>Delete</kbd> Remove selected</span>
+            <span class="rp-grow"></span>
+            <span id="rp-score-feedback">Key selected · viewport evaluated at 8.00s</span>
+          </footer>
+        </section>
+
+        <footer class="rp-statusbar">
+          <div class="rp-mode-indicator"><span>MODE</span><strong id="rp-mode-label">Score editing</strong></div>
+          <output id="rp-project-status">Live score draft is active. Scene structure is locked; camera navigation remains available.</output>
+          <div class="rp-record-controls">
+            <label><span>Record</span><select><option>30 seconds</option><option>60 seconds</option><option>90 seconds</option><option>120 seconds</option><option>180 seconds</option></select></label>
+            <button id="rp-record" type="button">Start recording</button>
+          </div>
+        </footer>
+      </div>
+    </main>
+    <script type="module" src="/src/professional-revised.ts"></script>
+  </body>
+</html>

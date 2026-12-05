@@ -45,6 +45,7 @@ The project's documentation, grouped by life cycle so sources of truth are easy 
 ## Planning — living process
 
 - **[Roadmap With Milestones](planning/Roadmap%20With%20Milestones.md)** — milestones, follow-up work including the [audio implementation plan](planning/Roadmap%20With%20Milestones.md#audio-implementation-plan), exit criteria and gates.
+- **[Professional Studio UI Plan](planning/Professional%20Studio%20UI%20Plan.md)** — the phased plan for the professional studio shell, typed selection, hierarchy, role-aware inspector, and integrated score workspace.
 - **[Risk Register](planning/Risk%20Register.md)** — risks scored by likelihood and impact, with early warnings, mitigations and the top five to watch.
 - **[Generator Ideas](planning/Generator%20Ideas.md)** — candidate generators and the status of implemented ideas.
 
