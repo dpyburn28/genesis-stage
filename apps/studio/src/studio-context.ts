@@ -38,6 +38,8 @@ export interface StudioElements {
   sceneControls: HTMLElement;
   sceneTree: HTMLElement;
   addControls: HTMLElement;
+  selectionControls: HTMLElement;
+  inspectorTitle: HTMLElement;
   stageSafeFrame: HTMLElement;
   safeFrameBox: HTMLElement;
   cameraToolbar: HTMLElement;
@@ -105,6 +107,8 @@ export function queryStudioElements(): StudioElements {
   const sceneControls = query<HTMLElement>("#scene-controls");
   const sceneTree = query<HTMLElement>("#scene-tree");
   const addControls = query<HTMLElement>("#add-controls");
+  const selectionControls = query<HTMLElement>("#selection-controls");
+  const inspectorTitle = query<HTMLElement>("#inspector-selection-name");
   const stageSafeFrame = query<HTMLElement>("#stage-safe-frame");
   const safeFrameBox = queryChild<HTMLElement>(stageSafeFrame, ".safe-frame-box");
   const cameraToolbar = query<HTMLElement>("#camera-controls");
@@ -176,6 +180,8 @@ export function queryStudioElements(): StudioElements {
     sceneControls,
     sceneTree,
     addControls,
+    selectionControls,
+    inspectorTitle,
     stageSafeFrame,
     safeFrameBox,
     cameraToolbar,
@@ -254,6 +260,7 @@ export class StudioState {
   recordingStarting = false;
   recordingStartedAt = 0;
   projectOpen = false;
+  legacyPanels = false;
   projectPresets: PresetFile[] = [];
   scorePlayer: ScorePlayback | undefined;
   scoreBusy = false;

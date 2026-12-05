@@ -18,6 +18,7 @@ import "./style.css";
 
 const elements = queryStudioElements();
 const state = new StudioState();
+state.legacyPanels = new URLSearchParams(window.location.search).get("legacyPanels") === "1";
 const registry = new DefinitionRegistry();
 for (const definition of definitions) registry.register(definition);
 const stage = new Stage(elements.canvas, [1920, 1080]);

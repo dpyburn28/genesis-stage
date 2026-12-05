@@ -136,16 +136,34 @@
           <div class="rp-panel-header">
             <div>
               <small>INSPECTOR</small>
-              <strong>Controls</strong>
+              <strong id="inspector-selection-name">Selection</strong>
             </div>
           </div>
+          <div class="rp-inspector-tabs" role="tablist" aria-label="Inspector sections">
+            <button type="button" role="tab" data-inspector-tab="selection" aria-selected="true">Selection</button>
+            <button type="button" role="tab" data-inspector-tab="camera" aria-selected="false">Camera</button>
+            <button type="button" role="tab" data-inspector-tab="stage" aria-selected="false">Stage</button>
+            <button type="button" role="tab" data-inspector-tab="bindings" aria-selected="false">Bindings</button>
+            <button type="button" role="tab" data-inspector-tab="field" aria-selected="false">Field</button>
+          </div>
           <form id="controls">
-            <input id="panel-filter" type="search" placeholder="Filter panels..." aria-label="Filter control panels" />
-            <div id="scene-controls"></div>
-            <section id="camera-panel" class="control-panel control-panel-global" aria-label="Camera controls"></section>
-            <section id="stage-panel" class="control-panel control-panel-global" aria-label="Stage settings"></section>
-            <section id="bindings-panel" class="control-panel control-panel-global" aria-label="Modulator bindings"></section>
-            <section id="field-viz-panel" class="control-panel control-panel-global" aria-label="Field visualizer"></section>
+            <div class="rp-inspector-view" data-inspector-view="selection">
+              <input id="panel-filter" type="search" placeholder="Filter panels..." aria-label="Filter control panels" />
+              <div id="selection-controls"></div>
+              <div id="scene-controls"></div>
+            </div>
+            <div class="rp-inspector-view" data-inspector-view="camera" hidden>
+              <section id="camera-panel" class="control-panel control-panel-global" aria-label="Camera controls"></section>
+            </div>
+            <div class="rp-inspector-view" data-inspector-view="stage" hidden>
+              <section id="stage-panel" class="control-panel control-panel-global" aria-label="Stage settings"></section>
+            </div>
+            <div class="rp-inspector-view" data-inspector-view="bindings" hidden>
+              <section id="bindings-panel" class="control-panel control-panel-global" aria-label="Modulator bindings"></section>
+            </div>
+            <div class="rp-inspector-view" data-inspector-view="field" hidden>
+              <section id="field-viz-panel" class="control-panel control-panel-global" aria-label="Field visualizer"></section>
+            </div>
           </form>
         </aside>
 

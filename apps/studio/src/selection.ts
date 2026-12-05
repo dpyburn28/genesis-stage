@@ -11,8 +11,8 @@ export interface SelectionController {
   refreshBox(): void;
   hideForRender(): void;
   setGizmoMode(mode: "translate" | "rotate" | "scale"): void;
-  /** Notified when the selection is changed through the public entry points. */
-  onSelectionChange?: () => void;
+  /** Register a listener notified when the selection changes through the public entry points. */
+  addSelectionListener(listener: () => void): void;
 }
 
 export function createSelectionController(ctx: StudioContext): SelectionController {
@@ -55,8 +55,14 @@ export function createSelectionController(ctx: StudioContext): SelectionControll
     return elements.sceneControls.querySelector<HTMLElement>(`.control-panel[data-layer-id="${CSS.escape(selection.layerId)}"]`);
   }
 
+  const selectionListeners: Array<() => void> = [];
+
+  function addSelectionListener(listener: () => void): void {
+    selectionListeners.push(listener);
+  }
+
   function notifySelectionChange(): void {
-    controller.onSelectionChange?.();
+    for (const listener of selectionListeners) listener();
   }
 
   function refresh(): void {
@@ -87,8 +93,10 @@ export function createSelectionController(ctx: StudioContext): SelectionControll
   }
 
   function select(id: string | undefined, scrollIntoView = false): void {
-    if (id && !runtime.getElementContainer(id)) id = undefined;
-    state.selectedElementId = id;
+    const element = id ? state.baseComposition.elements.find((candidate) => candidate.id === id) : undefined;
+    if (id && !element) id = undefined;
+    const container = id ? runtime.getElementContainer(id) : undefined;
+    state.selectedElementId = container ? id : undefined;
     state.selection = id ? { kind: "element", id } : undefined;
     refresh();
     notifySelectionChange();
@@ -217,13 +225,5 @@ export function createSelectionController(ctx: StudioContext): SelectionControll
 
   elements.deselectElementButton.addEventListener("click", () => select(undefined));
 
-  const controller: SelectionController = {
-    select,
-    selectSelection,
-    refresh,
-    refreshBox,
-    hideForRender,
-    setGizmoMode,
-  };
-  return controller;
+  return { select, selectSelection, refresh, refreshBox, hideForRender, setGizmoMode, addSelectionListener };
 }

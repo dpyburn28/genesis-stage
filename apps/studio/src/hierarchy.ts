@@ -250,7 +250,7 @@ export function createHierarchyController(ctx: StudioContext): HierarchyControll
     }
   }
 
-  ctx.selection.onSelectionChange = syncSelection;
+  ctx.selection.addSelectionListener(syncSelection);
 
   return { rebuild, syncSelection };
 }
