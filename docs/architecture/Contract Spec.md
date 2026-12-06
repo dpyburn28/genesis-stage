@@ -24,6 +24,7 @@ interface DefinitionBase<P> {
   provides?: Capability[]  // e.g. ["field.height"]; omit if it provides nothing
   requires?: Requirement[] // e.g. [{ capability: "field.wind", optional: true }]; omit if it needs nothing
   checkpointStateless?: boolean // opt in only if the reconstruction rule below is satisfied
+  assets?: Record<string, string> // runtime-loaded model assets, keyed by a local name; see "Model assets"
 }
 
 type Schema<P> = { [K in keyof P]: ParamDescriptor }
@@ -116,7 +117,8 @@ interface GeneratorDefinition<P, D = unknown> extends DefinitionBase<P> {
   // `seed` is the resolved seed, not raw params.seed; see "Seed resolution".
   generate(params: P, seed: number, services: GenerateServices): D
   // Builds render objects from data. Owns what it creates.
-  create(data: D, ctx: Context, params: P): GeneratorInstance<P>
+  // `assets` is the definition-scoped bag supplied when `assets` is declared.
+  create(data: D, ctx: Context, params: P, assets?: Assets): GeneratorInstance<P>
 }
 
 interface GeneratorInstance<P> {
@@ -128,6 +130,27 @@ interface GeneratorInstance<P> {
 ```
 
 The runtime decides when to call `generate` again based on the `effect` field of the parameters that changed.
+
+## Model assets
+
+An imported 3D model is a generator, not a new role, and it ships as its own package (one bespoke generator per model) rather than a universal asset picker. Loading a `.glb`/`.gltf` is asynchronous, so the runtime gains an asset preload phase that mirrors field resolution:
+
+```ts
+interface LoadedAsset {
+  scene: unknown        // parsed THREE.Object3D; clone it per element
+  animations: unknown[] // THREE.AnimationClip[]
+  materials: string[]   // material names present in the file
+  dispose(): void
+}
+interface Assets {
+  require(name: string): LoadedAsset // throws if not preloaded
+  has(name: string): boolean
+}
+```
+
+A definition declares `assets: { model: <url> }`. Before `load`, the host calls `CompositionRuntime.preloadDefinitions(definitions)` or `preloadAssets(composition)`. The runtime parses each asset with `GLTFLoader` (never inside the definition package, preserving the import boundary) and passes a definition-scoped `Assets` bag to `create`; names are scoped per definition, so two packages may both use `model`. The cache outlives composition reloads (score playback and cue reconstruction reuse it) and is freed with `disposeAssets()`; `dispose()` deliberately leaves it intact. Missing preloads fail loudly at `require`.
+
+`generate` stays pure and never reads the model bytes. `create` clones the scene (`SkeletonUtils.clone`) so instances do not share a skeleton, and clones materials it changes so shading is per element; geometry and textures stay owned by the shared asset. Animate deterministically by sampling an absolute time (for example `euclideanModulo(ctx.time.t * speed + offset, clip.duration)`) and evaluating the mixer at zero delta, rather than integrating `mixer.update(dt)`, so scrubbing and offline/scored rendering remain reproducible. DRACO/KTX2 decoding, multi-clip blending and morph-target control are future work. See ADR-025.
 
 ## Simulation
 

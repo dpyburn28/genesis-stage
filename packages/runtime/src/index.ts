@@ -10,3 +10,4 @@ export { Stage } from "./stage";
 export { RuntimeFields } from "./fields";
 export type { RuntimeCheckpoint } from "./internals";
 export { CompositionRuntime } from "./composition-runtime";
+export { RuntimeAssets, loadGLTFAsset, type AssetLoader, type ParsedAsset } from "./assets";

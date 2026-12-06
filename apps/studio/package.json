@@ -13,6 +13,7 @@
     "@gen-stage/field-density": "0.1.0",
     "@gen-stage/field-turbulence": "0.1.0",
     "@gen-stage/field-wind": "0.1.0",
+    "@gen-stage/generator-default-man": "0.1.0",
     "@gen-stage/generator-fireflies": "0.1.0",
     "@gen-stage/generator-flocking-birds": "0.1.0",
     "@gen-stage/generator-fog-banks": "0.1.0",

@@ -16,6 +16,7 @@ import { waterOcean } from "@gen-stage/generator-water-ocean";
 import { rockFormations } from "@gen-stage/generator-rock-formations";
 import { flockingBirds } from "@gen-stage/generator-flocking-birds";
 import { tree } from "@gen-stage/generator-tree";
+import { defaultMan } from "@gen-stage/generator-default-man";
 import { orbitDots } from "@gen-stage/generator-orbit-dots";
 import { sproutPatch } from "@gen-stage/generator-sprout-patch";
 import { dither } from "@gen-stage/effect-dither";
@@ -63,6 +64,7 @@ export const definitions: RegisteredDefinition[] = [
   rockFormations,
   flockingBirds,
   tree,
+  defaultMan,
   orbitDots,
   sproutPatch,
   colorGain,

@@ -47,6 +47,7 @@ The project's documentation, grouped by life cycle so sources of truth are easy 
 - **[Roadmap With Milestones](planning/Roadmap%20With%20Milestones.md)** — milestones, follow-up work including the [audio implementation plan](planning/Roadmap%20With%20Milestones.md#audio-implementation-plan), exit criteria and gates.
 - **[Risk Register](planning/Risk%20Register.md)** — risks scored by likelihood and impact, with early warnings, mitigations and the top five to watch.
 - **[Generator Ideas](planning/Generator%20Ideas.md)** — candidate generators and the status of implemented ideas.
+- **[3D Model Generators Plan](planning/3D%20Model%20Generators%20Plan.md)** — the in-progress plan for imported, rigged model generators (one bespoke package per model), starting with `generator-default-man`.
 - **[Visual and Weather Packages Plan](planning/Visual%20and%20Weather%20Packages%20Plan.md)** — the planned batch of generators, effects, layers, fields and simulations across the visual and weather themes.
 
 ## Records — historical and completed

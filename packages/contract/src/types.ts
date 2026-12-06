@@ -70,6 +70,33 @@ export interface DefinitionBase<P = Record<string, unknown>> {
   provides?: Capability[];
   requires?: Requirement[];
   checkpointStateless?: boolean;
+  /**
+   * Assets this definition needs before it can be created, keyed by a local name.
+   * Values are runtime-resolvable URLs. The runtime loads and parses them during
+   * its async preload phase and passes a scoped `Assets` bag to `create`.
+   */
+  assets?: Record<string, string>;
+}
+
+/** A parsed model asset the runtime loaded for a definition. */
+export interface LoadedAsset {
+  /** Parsed scene root. Typed as unknown here; the runtime supplies a THREE.Object3D. */
+  scene: unknown;
+  /** Animation clips. Typed as unknown here; the runtime supplies THREE.AnimationClip[]. */
+  animations: unknown[];
+  /** Material names present in the asset. */
+  materials: string[];
+  /** Frees the geometries, materials and textures owned by this asset. */
+  dispose(): void;
+}
+
+/**
+ * Assets available to one definition's `create`. Names are scoped to the
+ * definition, so two packages may both use the name "model".
+ */
+export interface Assets {
+  require(name: string): LoadedAsset;
+  has(name: string): boolean;
 }
 
 export interface Random {
@@ -142,7 +169,7 @@ export interface ResourceTracker {
 export interface GeneratorDefinition<P, D = unknown> extends DefinitionBase<P> {
   role: "generator";
   generate(params: P, seed: number, services: GenerateServices): D;
-  create(data: D, ctx: Context, params: P): GeneratorInstance<P>;
+  create(data: D, ctx: Context, params: P, assets?: Assets): GeneratorInstance<P>;
 }
 
 export interface SimulationInstance<P> {

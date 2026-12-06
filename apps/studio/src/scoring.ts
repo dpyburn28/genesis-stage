@@ -551,6 +551,7 @@ export function createScoringController(ctx: StudioContext): ScoringController {
       if (base.format !== "composition" || base.version !== 1 || base.id !== score.base.composition) {
         throw new Error("Score references an invalid or mismatched composition");
       }
+      await runtime.preloadAssets(base);
       const variations = await scoreVariations(score, base);
       const presets = await scorePresets(score, base, variations);
       const evaluator = new ScoreEvaluator({ score, composition: base, variations, presets, registry, context: runtime.ctx });

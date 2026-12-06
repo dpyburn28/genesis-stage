@@ -15,6 +15,7 @@ import {
 import { RuntimeResourceTracker } from "./resources";
 import { PerformanceClock } from "./clock";
 import { RuntimeFields } from "./fields";
+import { RuntimeAssets, type AssetLoader } from "./assets";
 import { DefinitionRegistry } from "./registry";
 import { ScoreEvaluator } from "./score";
 import type {
@@ -61,6 +62,7 @@ import {
 export class CompositionRuntime implements CompositionRuntimeState {
   readonly clock = new PerformanceClock();
   readonly fields = new RuntimeFields();
+  readonly assets: RuntimeAssets;
   readonly resources = new RuntimeResourceTracker();
   readonly ctx: Context;
   readonly loaded = new Map<string, LoadedElement>();
@@ -82,11 +84,13 @@ export class CompositionRuntime implements CompositionRuntimeState {
     scene: THREE.Scene,
     camera: THREE.Camera,
     renderer: Context["renderer"],
+    assetLoader?: AssetLoader,
   ) {
     this.registry = registry;
     this.scene = scene;
     this.camera = camera;
     this.renderer = renderer;
+    this.assets = new RuntimeAssets(assetLoader);
     this.ctx = {
       renderer,
       camera,
@@ -100,6 +104,30 @@ export class CompositionRuntime implements CompositionRuntimeState {
 
   load(composition: CompositionFile, presets: Preset[] = [], mode: "live" | "offline" | "scored" = "live"): void {
     loadComposition(this, composition, presets, mode);
+  }
+
+  /** Preloads the assets declared by a set of definitions. Await before `load`. */
+  async preloadDefinitions(definitions: RegisteredDefinition[]): Promise<void> {
+    await this.assets.preloadDefinitions(definitions);
+  }
+
+  /** Preloads the assets referenced by a composition's elements and rigs. */
+  async preloadAssets(composition: CompositionFile): Promise<void> {
+    const definitions = new Set<RegisteredDefinition>();
+    for (const element of composition.elements) {
+      const definition = this.registry.get(element.definition);
+      if (definition) definitions.add(definition);
+    }
+    for (const rig of composition.rigs ?? []) {
+      const definition = this.registry.get(rig.definition);
+      if (definition) definitions.add(definition);
+    }
+    await this.assets.preloadDefinitions(definitions);
+  }
+
+  /** Frees parsed model assets. Not called by `dispose()` so reloads keep their cache. */
+  disposeAssets(): void {
+    this.assets.dispose();
   }
 
   get deterministic(): boolean {

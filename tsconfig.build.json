@@ -20,6 +20,7 @@
     { "path": "./packages/generator-rock-formations" },
     { "path": "./packages/generator-flocking-birds" },
     { "path": "./packages/generator-tree" },
+    { "path": "./packages/generator-default-man" },
     { "path": "./packages/panel" },
     { "path": "./packages/project-store" },
     { "path": "./packages/generator-cube" },

@@ -53,6 +53,8 @@ function status(message: string): void {
 async function main(): Promise<void> {
   const response = await fetch("/composition.json");
   const initialComposition = await response.json() as CompositionFile;
+  status("Loading scene assets…");
+  await runtime.preloadAssets(initialComposition);
   state.composition = structuredClone(initialComposition);
   state.baseComposition = structuredClone(initialComposition);
   ctx.project.initializeElementDefinitions();
@@ -84,13 +86,20 @@ async function main(): Promise<void> {
       status("Choose a generator, field, simulation, or bundle to add");
       return;
     }
-    ctx.project.editBaseComposition((draft) => {
-      draft.elements.push({
-        id: ctx.project.createElementId(definition.id),
-        definition: definition.id,
-        params: {},
-      });
-    });
+    void (async () => {
+      try {
+        await runtime.preloadDefinitions([definition]);
+        ctx.project.editBaseComposition((draft) => {
+          draft.elements.push({
+            id: ctx.project.createElementId(definition.id),
+            definition: definition.id,
+            params: {},
+          });
+        });
+      } catch (error) {
+        status(error instanceof Error ? error.message : "Could not add element");
+      }
+    })();
   });
   elements.addEffectButton.addEventListener("click", () => {
     const definition = registry.get(elements.addEffectDefinitionSelect.value);
@@ -166,10 +175,12 @@ async function main(): Promise<void> {
 
   state.reloadTimer = window.setInterval(() => {
     if (!state.projectOpen || state.activeVariation || !state.compositionPath || state.scoreBusy || state.scorePlayer || state.scoreEditor) return;
-    void store.readJson<CompositionFile>(state.compositionPath).then((next) => {
+    void store.readJson<CompositionFile>(state.compositionPath).then(async (next) => {
       if (state.scoreBusy || state.scorePlayer || state.scoreEditor) return;
       const json = JSON.stringify(next);
       if (json === state.lastCompositionJson) return;
+      await runtime.preloadAssets(next);
+      if (state.scoreBusy || state.scorePlayer || state.scoreEditor) return;
       if (ctx.project.applyBaseComposition(next, state.compositionPath)) {
         state.lastCompositionJson = json;
       }
@@ -193,6 +204,7 @@ window.addEventListener("pagehide", () => {
   if (state.variationSaveTimer !== undefined) window.clearTimeout(state.variationSaveTimer);
   ctx.recording.dispose();
   ctx.camera.dispose();
+  runtime.disposeAssets();
 });
 
 void main();

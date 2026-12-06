@@ -179,7 +179,7 @@ export function createElement(state: CompositionRuntimeState, id: string, defini
         random: createSeededRandom,
         fields: state.fields,
       });
-      const instance = definition.create(data, state.ctx, params);
+      const instance = definition.create(data, state.ctx, params, state.assets.scope(definition.id));
       loaded.members.push({ kind: "generator", definition, instance });
       state.addElementRoot(loaded, instance.root as THREE.Object3D);
     } else if (definition.role === "simulation") {
@@ -206,7 +206,7 @@ export function createBundleMembers(state: CompositionRuntimeState, loaded: Load
           random: createSeededRandom,
           fields: state.fields,
         });
-        const instance = member.create(data, state.ctx, params);
+        const instance = member.create(data, state.ctx, params, state.assets.scope(member.id));
         loaded.members.push({ kind: "generator", definition: member, instance });
         state.addElementRoot(loaded, instance.root as THREE.Object3D);
       }
@@ -332,7 +332,7 @@ export function createElementContent(state: CompositionRuntimeState, element: Lo
         random: createSeededRandom,
         fields: state.fields,
       });
-      const instance = element.definition.create(data, state.ctx, element.params);
+      const instance = element.definition.create(data, state.ctx, element.params, state.assets.scope(element.definition.id));
       element.members.push({ kind: "generator", definition: element.definition, instance });
       state.addElementRoot(element, instance.root as THREE.Object3D);
     } else if (element.definition.role === "simulation") {

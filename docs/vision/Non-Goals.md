@@ -4,9 +4,9 @@
 
 This list is as important as the scope. Each item is something the project deliberately will not become, with the reason, so it can be revisited on purpose instead of by drift.
 
-- **Not a game engine.** No physics, entity-component system, input mapping, asset pipeline or gameplay layer. The output is recorded performance, not interactive play.
+- **Not a game engine.** No physics, entity-component system, input mapping, asset pipeline or gameplay layer. The output is recorded performance, not interactive play. *Scoped exception (ADR-025):* a rigged model may be imported and shipped as its own generator package, but there is still no general asset pipeline, streaming or runtime asset browser.
 - **Not a renderer.** Three.js renders. This project composes and controls. It does not replace or wrap Three.js behind an abstraction that hides it.
-- **Not a general 3D editor.** No mesh sculpting, manual object placement tools, imported model editing or scene-graph outliner. Things are generated, not hand-built.
+- **Not a general 3D editor.** No mesh sculpting, manual object placement tools, imported model editing or scene-graph outliner. Things are generated or imported as packaged generators, not hand-built. *Scoped exception (ADR-025):* you may import a finished rigged model and control its clips/materials through a generator, but you cannot edit its mesh, skeleton or materials in-app.
 - **Not a node-graph shader editor.** Shading layers and effects are authored in code and tuned by parameters. A visual shader graph is a separate project. The shader backend is settled: GLSL injection first, with a neutral layer interface (ADR-010).
 - **Not a video editor or compositor.** The studio records takes. Editing, cutting, grading and compositing them happens elsewhere. In-studio cuts belong to the score and rigs, not to a timeline of clips.
 - **Not a multi-user or hosted service.** No accounts, collaboration, cloud storage or sharing platform in the foreseeable plan. Compositions are files and can be shared as files.

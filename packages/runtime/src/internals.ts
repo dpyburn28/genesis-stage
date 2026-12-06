@@ -3,6 +3,7 @@ import type { EffectStack } from "./effects";
 import type { ScoreEvaluator } from "./score";
 import type { PerformanceClock } from "./clock";
 import type { RuntimeFields } from "./fields";
+import type { RuntimeAssets } from "./assets";
 import type { DefinitionRegistry } from "./registry";
 import type { RuntimeResourceTracker } from "./resources";
 import type {
@@ -100,6 +101,7 @@ export interface RuntimeScoreState {
 export interface CompositionRuntimeState {
   readonly clock: PerformanceClock;
   readonly fields: RuntimeFields;
+  readonly assets: RuntimeAssets;
   readonly resources: RuntimeResourceTracker;
   readonly ctx: Context;
   readonly loaded: Map<string, LoadedElement>;

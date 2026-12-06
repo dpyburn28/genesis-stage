@@ -267,3 +267,20 @@ The sand simulation approximates the original saltation, creep and avalanche wit
 **Decision.** Define a device-independent, asynchronous PCM source interface separately from visual generator roles. A transport can drive an existing `PerformanceClock` for play, pause, seek and bounded advancement; callers must coordinate ownership of that clock. The project store can read binary assets, and the desktop bridge transfers file bytes without decoding them as text.
 
 **Consequences.** Existing definitions and file formats remain unchanged. The transport is not yet connected to score playback or an audio device, and there are no audio generators, mixer, analysis, audio metadata or non-silent encoding yet. Desktop reads currently buffer the entire file in memory. Those integrations and their timing and memory requirements remain to be validated.
+
+## ADR-025: Imported model assets and deterministic animation
+
+**Status:** Accepted; additive to apiVersion 1
+
+**Context.** A 3D model is not like a procedural generator: it is an asynchronously loaded binary asset that carries skinned meshes (an armature), animation clips and materials. The contract is synchronous (`loadComposition` → `generate` → `create` without awaiting), and the file format has no asset concept. Importing models also touches two Non-Goals (an asset pipeline and imported-model editing), so the change needs an explicit decision rather than drift. The first case is a Mixamo humanoid with a 67-joint armature, one material and one near-static clip.
+
+**Decision.** Support imported, rigged models as **one bespoke generator package per model**, not a universal "pick an asset" element. Add an additive asset layer instead of a new role:
+
+- `DefinitionBase.assets?: Record<string, string>` declares the assets a definition needs, keyed by a local name.
+- `GeneratorDefinition.create` gains an optional fourth `assets?: Assets` argument, scoped to that definition so two packages may both use the name `model`.
+- New contract types `LoadedAsset` (parsed scene, animation clips, material names, `dispose`) and `Assets` (`require`, `has`).
+- The runtime owns an async `RuntimeAssets` cache: `preloadDefinitions` / `preloadAssets` load and parse `.glb`/`.gltf` with `GLTFLoader` (never inside a definition package, so the import boundary holds) and hand a scoped bag to `create`. The cache outlives composition reloads and is freed by `disposeAssets()`; `dispose()` leaves it intact so score playback reset does not drop models the next `load` needs.
+- Animation is sampled at an **absolute** time (`euclideanModulo(t * speed + offset, duration)`) rather than integrated with `mixer.update(dt)`, so scrubbing and offline/scored rendering stay deterministic.
+
+**Consequences.** No `apiVersion` bump: existing definitions are unaffected because the new field and argument are optional. A host that loads a composition containing a model must preload first; the studio preloads each composition when it loads (and a definition's assets when it is added), which covers live, scored and offline paths without loading every model at boot. Instances clone the model (`SkeletonUtils.clone`) and its materials, disposing the cloned materials but not the shared geometry/textures, so several elements can share one load. A later `assets/` project-folder override for user-swappable skins is additive. DRACO/KTX2 decoders, multi-clip blending and morph-target control remain future work. A model authored with `alphaMode` BLEND and `doubleSided` makes `GLTFLoader` disable depth writes and render back faces, which shows a solid character's torso through its arms and its mouth through its head; each generator normalizes its own material (opaque, single-sided, depth-writing) rather than the runtime forcing a global policy. Non-Goals now treat importing a static model as a scoped exception, not a general asset pipeline or model editor.
+

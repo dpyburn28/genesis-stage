@@ -360,6 +360,7 @@ export function createProjectController(ctx: StudioContext): ProjectController {
     const response = await fetch(demoSceneFiles[sceneId]);
     if (!response.ok) throw new Error(`Could not load demo scene (${response.status})`);
     const next = await response.json() as CompositionFile;
+    await runtime.preloadAssets(next);
     if (applyBaseComposition(next, state.projectOpen ? `compositions/${next.id}.json` : "")) {
       if (state.projectOpen) await refreshCompositionChoices(next.id);
       if (!next.camera) ctx.camera.setDemoCamera(sceneId);
@@ -444,6 +445,7 @@ export function createProjectController(ctx: StudioContext): ProjectController {
         saved.modified = new Date().toISOString();
         await store.writeJson(path, saved);
       }
+      await runtime.preloadAssets(saved);
       if (!applyBaseComposition(saved, path)) return false;
       await refreshCompositionChoices(saved.id);
       await ctx.scoring.refreshChoices();
@@ -599,6 +601,7 @@ export function createProjectController(ctx: StudioContext): ProjectController {
       if (next.format !== "composition" || next.version !== 1) {
         throw new Error(`Unsupported composition file: ${id}`);
       }
+      await runtime.preloadAssets(next);
       if (applyBaseComposition(next, path)) {
         await refreshCompositionChoices(id);
       }

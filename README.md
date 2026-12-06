@@ -30,7 +30,7 @@ The source of truth lives in [`docs/`](docs/README.md), grouped by life cycle. S
 ## What's built
 
 - **Contract & runtime:** `contract` (types, schema, migrations), `runtime` (stage, clock, composition, scoring, recording), `panel` (schema-driven controls), `project-store` (browser/desktop storage).
-- **Generators:** grass, tree, wildflowers, rain, fireflies, fog banks, water/ocean, rock formations, flocking birds, sky, sky-atmosphere, scatter, pebbles, orbit dots, sprout patch, cube.
+- **Generators:** grass, tree, wildflowers, rain, fireflies, fog banks, water/ocean, rock formations, flocking birds, sky, sky-atmosphere, scatter, pebbles, orbit dots, sprout patch, cube, and default man (an imported, rigged model).
 - **Fields & bundles:** wind, turbulence, density; sun and terrain bundles.
 - **Effects:** dither, datamosh, color grade, bloom.
 - **Rigs, modulators, layers, simulations:** orbit / path / drift / three-point / ambient-hemi rigs, noise and envelope modulators, snow / emissive-pulse / color-tint layers, sand simulation.
